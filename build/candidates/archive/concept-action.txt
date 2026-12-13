@@ -1,0 +1,79 @@
+A loose soundtrack being drawn into a strip of film. Outside the film the wave
+is mirrored about its axis and 400 tall against a 298 strip, so it plainly does
+not fit; the film's own left edge is the aperture, and the drop there is exactly
+LANE, the perforation lane's own width, because the wave arrives at STRIP_H/2
+and what continues is clipped to the frame band. Inside, over the first quarter
+of the strip, it settles to a level band that runs on to the end as the
+picture's soundtrack, which is loudnorm caught halfway.
+
+There is no hand tool, and that is the finding of the round: Just Fits is
+already a press coming down on an orange slab, so a roller, a plough, a screed
+and a shoe were each that icon again with film underneath. The film is the
+agent, because the film is what the sound has to fit inside.
+
+MEASURED
+  alpha mean at 512      0.615255, equal to a bare tile to six decimals, so
+                         nothing leaves the tile. Probe validated: it returns
+                         0x0 on a bare tile and moves on a deliberate nub.
+  artwork width          552 of the 824 art box. Family band 526 to 577.
+                         Aspect 552x400 = 1.38, against Just Caption's 1.37.
+  legibility at 32       loose wave 6 columns, heights 4,12,4,4,10,4.
+                         Inside the film 10 columns: 4, 3, then eight at 2.
+                         That step is the action and it survives to 32.
+  loudest edge at 32     11.18:1 at (16,19), a bottom-rail sprocket, i.e. the
+                         loudest thing in the mark is the thing that says film.
+  accent                 mean HSL lightness 64.4% for all ink, 64.4% for the
+                         level band, 64.4% for the loose wave, against a
+                         two-stop mean of 64.4%. Both stops used everywhere.
+  shared film part       sha 546a70383cd3, byte-identical to Just Cut,
+                         Just Color and Just Overlay.
+  centring               contrast-weighted centroid x=505.9 (-6.1),
+                         y=513.2 (+1.2), against a family x lean of -14.5 to
+                         +5.3 and a y lean of -33.9 to +43.9. Probe validated:
+                         the artwork-removed control against itself finds
+                         nothing.
+
+REVIEWED AFTER THIS NOTE WAS WRITTEN, AND IT DID NOT SURVIVE INTACT
+  The round-2 critic ran late and found the mark's central mechanism absent.
+  The paragraph above claims the drop at the aperture is exactly LANE, 72.2
+  units. It renders 1.82, and in the wrong direction: solid accent ink is 155
+  rows tall just outside the film edge and 154 just inside. The step is not
+  small, it is not there.
+
+  Cause: the envelope's last node is placed 34 units INSIDE the strip, so the
+  wave never reaches full height at the mouth. Proved by moving it: with the
+  bite at 0 the same probe returns 298 against 154, a 144 unit step, which is
+  2 x LANE as designed. So the instrument works and the drawing does not.
+
+  This matters more than a wrong number, because the aperture step was the
+  only place the film did anything to the sound. 3553 px of the wave are
+  hidden behind the strip and the visible evidence of it is an 8 unit kink,
+  0.25 px at 32. As shipped the icon contains no visible pixel in which the
+  film acts on the sound, which is the whole claim of the mark.
+
+  Not a simple knob turn. At bite 0 the mouth column drops below half
+  coverage at 32 and the mark separates into two pieces. Three options are
+  benched at /tmp/sound-scratch/build/candidates/aperture-{a,b,c}-*.png.
+
+  Three further header claims do not match the render: the "4.23:1 at pitch
+  200" figure reproduces at 6.23:1, the loose run is 7 columns not 6, and the
+  inside run is 4,4,2,2,2,2,2,2,2,2 rather than a constant 2.
+
+  What the same review CONFIRMED, so it is not all bad: the accent is used
+  fully at 64.40% against a 64.40% two-stop mean, the tile is exact with zero
+  excess pixels, width 552 is dead centre of the band, centring is well
+  inside tolerance, the rail is genuinely the loudest edge at 11.18:1, the
+  action does read at 32 as a 6:1 height collapse over seven columns, and the
+  accent is ONE connected component, which is the strongest evidence against
+  the speaker read that killed candidates a to c.
+
+OPEN, and not fixed
+  The above. Also: The round-2 critic pass did not run, so everything above is
+  my own measurement and nobody has attacked it. In round 1 the critic found
+  things I had no idea were there, and round 1 was a different mark, so its
+  clean passes do not carry over to this one.
+  Whether it is mid-verb without a tool is untested by anyone but me.
+  Whether a waveform beside a strip reads as sound coming OUT of the film,
+  which is the synonym trap that killed candidates a to c, is also untested.
+  The wave tapers toward the mouth, which argues inward, but that is an
+  argument and not a measurement.

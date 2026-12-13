@@ -1,0 +1,2 @@
+# The noise model is read byte for byte: its sha256 is in the notices.
+models/*.rnnn -text

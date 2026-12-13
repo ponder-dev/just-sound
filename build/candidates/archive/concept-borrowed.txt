@@ -1,0 +1,44 @@
+THE BORROWED ROUTE, and the finding first: there is no CC for this tool. Captions
+are an optional feature of a video, so they needed a badge, one was made, and
+everybody holds it. Audio is the default state of a video and never needed one,
+so the audio badges that exist are either owned (Dolby, DTS, THX, out on the
+sheet's first test) or not actually held (AD, LUFS, the optical soundtrack, which
+is what killed candidate b). Every unowned, universally held audio symbol left,
+the speaker, the waveform, headphones, the note, the microphone, means "sound",
+which is the ambiguous half of this tool's name, so borrowing one restates the
+question rather than answering it. The sheet's second test, does it mean the
+right thing, is the one that cannot be passed here. One more constraint worth
+recording: the strongest form of a borrowed mark in this family is a two-letter
+badge, and Just Caption already owns that silhouette at 32.
+
+WHAT THIS IS, built as the least-bad borrowing so the other two lanes have
+something concrete to be compared against. It borrows the round speaker badge
+stamped on a muted video in a feed, the one you tap to hear it, drawn as a slate
+medallion with an accent speaker and a lit rim, and no film. UNOWNED: it is a UI
+convention no company controls, the same class of thing as CC, and the geometry
+here is derived from scratch rather than traced from anyone's icon set. WIDELY
+HELD: as widely as CC or wider, since it is on every volume HUD, every browser
+tab that is playing audio, every video player and every autoplaying feed. It is
+the only universal audio symbol whose native habitat is video rather than a
+stereo, which is the whole reason it beats a bare speaker or a pair of
+headphones. It is still a synonym for "sound" and it does not supply "of a
+video".
+
+MEASURED. Alpha mean of icon_512x512.png is 0.615255, equal to a bare tile.
+Artwork width 552 of the 824 art box, inside the family band of 526 to 577, and
+because a disc is as wide as it is tall the diameter IS the measurement.
+Palette is sheet only: slate #33333f to #1b1b24, accent block #ffd166 to #f0a93c,
+top light #ffffff at 18 percent, shadow #0b0910. The loudest edge in the icon is
+the intended subject, the waves against the plate at 10.36:1, ahead of the
+speaker body at 9.29:1 and of Just Caption's loudest at 9.28:1.
+
+AT 32, which is the size that decides. The waves are the whole difference
+between "sound on" and the conventional mute glyph, and at the first weight they
+were 32 pixels of 1024 with 2 reaching half the body's own contrast, which is
+the failure the sheet already cites against Just Zip. Reweighted they measure 40
+pixels with 14 at half contrast, so the mute reading is retired. STILL OPEN: the
+two arcs are 1.86 px apart at 32 and only 4 of 12 inked rows resolve them
+separately, so what ships at that size is a ONE-wave speaker. That is quieter
+than intended and it is not mute. It is the disc, the only round silhouette in
+the family, that holds this apart from Just Caption at 32; measured on colour
+class the two are the closest pair in the set.

@@ -1,0 +1,1 @@
+Waveform across a horizontal strip. Most legible, least specific. The bars and the sprockets are both small repeated rectangles, so they blend at 32.

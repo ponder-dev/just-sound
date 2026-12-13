@@ -1,0 +1,138 @@
+# How Just Sound is packaged. Everything here that is not about ffmpeg is
+# settled across the family, and a change to it is drift rather than a
+# decision.
+
+appId: com.ponderdev.justsound
+productName: "Just Sound"
+copyright: Copyright © PonderDev
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - src/**/*
+  - package.json
+  # The skill the start screen's Copy skill hands over, read by main.
+  - agents/skills/**/*
+  # The GPL wants its terms travelling with the binary, not just sitting in
+  # the repo for whoever thinks to look.
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+
+# ffmpeg and ffprobe ride along beside the app rather than inside the asar,
+# because they have to be spawned as real executables. Filtered per platform
+# below, or a mac build would carry 80MB of Windows exe it can never run.
+asar: true
+
+# No update feed. Downloaded once and left alone, so it must never phone home
+# looking for a newer version.
+publish: null
+
+mac:
+  # The input is a video and the output is a video. The work is on the sound,
+  # but .music is for making music rather than for repairing a recording.
+  category: public.app-category.video
+  icon: build/icon.icns
+  # One download that works on both chips, which is the promise the rest of
+  # the family makes. It costs a second Electron, which is the price of not
+  # asking people what is inside their computer.
+  target:
+    - target: dmg
+      arch: [universal]
+    # Just Tool Belt installs from the zip: a disk image cannot be mounted
+    # reliably from a background process.
+    - target: zip
+      arch: [universal]
+  # No version in any download name, ever, so links on ponderdev.com keep
+  # working across releases (CONTRACT.md section 7).
+  artifactName: JustSound-mac.${ext}
+  # Unsigned: a Developer ID costs more per year than a free app will make.
+  # Users get past Gatekeeper with right-click then Open.
+  identity: null
+  notarize: false
+  darkModeSupport: true
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-darwin-*"]
+    # The room noise model the built-in filter reads.
+    - from: models
+      to: models
+  # The universal merger refuses to guess what to do with a Mach-O binary that
+  # appears in both sub-builds. Ours are named by arch and both sub-builds
+  # carry the identical set, so take one copy through untouched rather than
+  # trying to lipo them into each other.
+  x64ArchFiles: "Contents/Resources/ffmpeg/*"
+  #
+  # deep-filter, the room noise engine, is in vendor/ffmpeg under the same
+  # platform names (scripts/fetch-deepfilter.mjs), so each platform's filter
+  # above takes its own copy and the universal merge takes both Mac ones
+  # through untouched. If it will not start, ffmpeg's own filter and the
+  # model in models/ do the job. See THIRD-PARTY-NOTICES.md.
+
+dmg:
+  title: "Just Sound"
+  # One universal build, so no arch in the name. The version never is:
+  # download links have to survive a release.
+  artifactName: JustSound-mac.${ext}
+
+linux:
+  icon: build/icon.png
+  category: AudioVideo
+  synopsis: "Make the audio in a video sound right"
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: tar.gz
+      arch: [x64]
+  # The machine word rather than the node word, for the tar.gz as well as the
+  # AppImage, which is what people expect to see on the download page.
+  artifactName: JustSound-linux-x86_64.${ext}
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-linux-*"]
+    # The room noise model the built-in filter reads.
+    - from: models
+      to: models
+
+appImage:
+  # AppImages are named by the machine word rather than the node word, which
+  # is what people expect to see on the download page.
+  artifactName: JustSound-linux-x86_64.${ext}
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+    # Just Tool Belt installs from the zip: the portable exe unpacks itself to
+    # a temporary folder on every run, so it cannot be installed.
+    - target: zip
+      arch: [x64]
+  artifactName: JustSound-windows.${ext}
+  extraResources:
+    - from: vendor/ffmpeg
+      to: ffmpeg
+      filter: ["*-win32-*"]
+    # The room noise model the built-in filter reads.
+    - from: models
+      to: models
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: JustSound-windows-setup.${ext}
+  shortcutName: "Just Sound"
+
+portable:
+  artifactName: JustSound-windows-portable.${ext}
+
+# The static AppImage runtime: it needs no libfuse2, which a fresh Ubuntu 24.04 does not have,
+# and it builds on any machine.
+toolsets:
+  appimage: "1.0.3"

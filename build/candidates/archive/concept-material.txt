@@ -1,0 +1,62 @@
+THE MATERIAL ROUTE.
+
+A film strip whose SOUND LANE is a groove in the stock, with the stripe that
+lives in that groove lifted out at one end and the groove left empty behind it.
+The material is chosen from what the program actually does to a file: the
+picture stream is copied through untouched, `-c:v copy`, proved by a hash of
+the video bitstream on both sides of a real run in test/cli.test.cjs, and every
+filter it builds lands on one stream. So the material is not "a video", it is
+ONE LANE of a two-lane object, and film is the only stuff in the house
+vocabulary that physically carries both. Not an audio noun placed on film,
+which is how sound-a, sound-b and sound-c failed; a part of the film's own
+anatomy being changed.
+
+MEASURED
+  alpha mean, icon_512x512.png     0.615255   exactly the bare tile
+  artwork width                    552 of the 824 art box, band is 526 to 577
+  artwork bbox                     552x440+236+292
+  pitch / strip height             0.873   justcut 0.872, justoverlay 0.872,
+                                   justcolor 0.874. Same gauge, own distance
+                                   (pitch 384; justcolor 180, the other two 340)
+  shared film part shasums         546a7038 / 07351a9c / db357743, all three
+                                   byte identical to justcut, justcolor,
+                                   justoverlay for FILM_R+film, cells, strip
+  loudest intended edge            stripe vs empty groove, 8.83:1
+  aperture, upper edge             empty groove vs frame band, 2.89:1
+  aperture, lower edge             empty groove vs sill,      2.27:1
+  picture band covered by the lift 17.5 percent, so the band reads unbroken
+  palette                          every literal on the sheet: 6d8bff/8a5cf6,
+                                   3b3b47/1b1b23, eef0f6, 6f748c/565a6d,
+                                   33333f/1b1b24, ffd166/f0a93c, ffffff .18.
+                                   No ffd93d, no ffe066.
+
+AT 32
+  50 warm pixels survive, 20 of them in the picture-band rows, which is the
+  lifted end. The read is: dark film rectangle, sprocket rails top and bottom,
+  a warm bar in the lower lane whose right end swings up out of it, and a dark
+  empty run to the right of it. The action is the swing and it is legible.
+
+PROBES PROVEN TO MOVE
+  Shifting the artwork 180 units off the tile drives alpha 0.615255 -> 0.634407
+  and width 552 -> 722. Neither instrument is returning a dead zero.
+
+OPEN, the critic findings NOT fixed
+  1. THE SPROCKETS OUT-SHOUT THE SUBJECT. Sprocket vs film body is 10.62:1
+     against the stripe's 8.83:1, so the loudest edge in the mark is not the
+     thing the mark is about. NOT FIXED and deliberately so: the sprockets are
+     #eef0f6 at 95 percent inside the shared film part, byte identical to three
+     siblings, and Just Cut measures 15.0:1 on the same edge. Forking the part
+     to quiet them would be worse than the finding. It is a family property and
+     it needs deciding on the sheet, not here.
+  2. THE UNDERSIDE SHADE IS AN INVENTED VALUE. #0b0910 at 0.22 along the lifted
+     end's lower edge, which is the house shadow flood used as a shade rather
+     than as a shadow. NOT FIXED: the sheet has a lighting instrument, white at
+     0.18, and no shading one, so there is nothing on it to reach for. Without
+     it the lifted end reads as a tube lying on the film rather than as a plane
+     lifted off it. Recorded on the sheet's known-drift list.
+  3. FRAME GREY'S FLAT DEEP STOP inside the shared part's own FILM_BASE default
+     is untouched. This icon no longer uses it, it passes frameFill:
+     'url(#grey)' with both stops as Just Cut does, but the part still DEFAULTS
+     to the deep stop alone, so the next tool to call strip() without the
+     argument inherits the fault Just Color was corrected for. That is a change
+     to the shared part and not mine to make from inside one icon.

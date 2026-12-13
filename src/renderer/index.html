@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+
+<!-- Strict on purpose. Nothing loads from the network, so nothing needs to be
+     allowed from it. style-src has no 'unsafe-inline': that permission is the
+     exact thing this policy exists to refuse, so every visual state here is a
+     class or a custom property set from the stylesheet, never a style
+     attribute. justsound-media: is named because the page plays the file that
+     was chosen, and the file that was made, through that scheme. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: justsound-media:; media-src 'self' justsound-media:;">
+
+<title>Just Sound</title>
+<link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Space for the mac traffic lights, which sit over the content. The whole
+     strip drags the window. -->
+<div class="titlebar"></div>
+
+<div id="app">
+<main class="k-utility k-wide">
+
+  <!-- The start screen and the file row come from the kit (Kit.start in
+       app.js). Everything after it shows only once a file is in. -->
+  <div id="start"></div>
+
+  <div id="after" class="after-file">
+
+    <!-- No controls attribute on either player. Chromium draws its own
+         transport in its own light theme and there is no way to restyle it, so
+         the element is only ever the decoder and the buttons are the interface. -->
+    <audio id="source-player" preload="metadata"></audio>
+    <audio id="result-player" preload="metadata"></audio>
+    <audio id="preview-player" preload="metadata"></audio>
+
+    <div class="side-head">
+      <div id="side-tabs" class="k-settings-tabs"></div>
+      <p class="hear" id="hear">
+        <button type="button" id="source-play" class="btn btn-ghost btn-tight" data-t hidden>Hear it as it is</button>
+        <button type="button" id="preview-play" class="btn btn-ghost btn-tight" data-t hidden>Hear a preview</button>
+      </p>
+    </div>
+    <p class="k-error" id="preview-error" hidden></p>
+
+    <section class="k-section cols" id="panel-voice">
+      <div class="k-field full">
+        <label class="k-check">
+          <input type="checkbox" id="voice-enabled" checked>
+          <span data-t>Clean the voice up</span>
+        </label>
+        <p class="hint" data-t>A high pass to lose the rumble, the boxiness of a small
+          room taken out, presence put back, the level ridden, and a limiter so
+          none of that clips. Turn it off to leave the voice exactly as recorded.</p>
+      </div>
+
+      <div class="k-field full" id="noise-field">
+        <div class="row">
+          <label class="k-check">
+            <input type="checkbox" id="noise-enabled">
+            <span data-t>Take out room noise</span>
+          </label>
+          <input type="range" id="noise" min="0" max="100" step="1" value="80" aria-label="Room noise">
+          <span class="pill" id="noise-read">80</span>
+        </div>
+      </div>
+
+      <div class="k-field">
+        <label for="clarity" data-t>Clarity</label>
+        <div class="row">
+          <input type="range" id="clarity" min="0" max="100" step="1" value="55">
+          <span class="pill" id="clarity-read">55</span>
+        </div>
+        <p class="hint" data-t>Boxy mids down, consonants up, and a deesser riding with
+          them so it does not turn harsh.</p>
+      </div>
+
+      <div class="k-field">
+        <label for="warmth" data-t>Warmth</label>
+        <div class="row">
+          <input type="range" id="warmth" min="0" max="100" step="1" value="20">
+          <span class="pill" id="warmth-read">20</span>
+        </div>
+        <p class="hint" data-t>Low body put back, because heavy cleanup thins a voice out.</p>
+      </div>
+    </section>
+
+    <section class="k-section cols" id="panel-level" hidden>
+      <div class="k-field">
+        <label for="evenness" data-t>Evenness</label>
+        <div class="row">
+          <input type="range" id="evenness" min="0" max="100" step="1" value="55">
+          <span class="pill" id="evenness-read">55</span>
+        </div>
+        <p class="hint" data-t>How hard the level is ridden, so a quiet aside and a
+          loud one land in the same place.</p>
+      </div>
+
+      <div class="k-field">
+        <label class="k-check">
+          <input type="checkbox" id="repair" checked>
+          <span data-t>Repair a recording that landed on one channel</span>
+        </label>
+        <p class="hint" id="repair-note" data-t>Some cameras put the microphone on one
+          side and leave the other as bleed. This copies the live side to both.</p>
+      </div>
+
+      <div class="k-field">
+        <label class="k-check">
+          <input type="checkbox" id="normalise" checked>
+          <span data-t>Set the loudness</span>
+        </label>
+        <p class="hint" data-t>Lands on the loudness the video and music services
+          normalise to anyway, so nothing gets quietly turned down later.</p>
+      </div>
+    </section>
+
+    <section class="k-section cols" id="panel-music" hidden>
+      <div class="k-field k-reveal full" id="music-field">
+        <label class="k-check">
+          <input type="checkbox" id="music-on">
+          <span data-t>Put music under it</span>
+        </label>
+        <p class="hint" id="music-note" data-t>A bed that ducks out of the way whenever
+          somebody speaks.</p>
+
+        <div id="music-fields">
+          <div>
+          <p class="k-label" id="music-name" data-t>No music chosen yet</p>
+          <p class="k-error" id="music-error" hidden></p>
+          <p class="hint"><button type="button" id="pick-music" class="btn btn-ghost btn-tight" data-t>Choose a music file</button></p>
+
+          <label for="volume" class="k-label" data-t>How loud the music sits</label>
+          <div class="row">
+            <input type="range" id="volume" min="0" max="100" step="1" value="30">
+            <span class="pill" id="volume-read">30%</span>
+          </div>
+          </div>
+
+          <div>
+          <label class="k-check">
+            <input type="checkbox" id="duck" checked>
+            <span data-t>Duck it under the speech</span>
+          </label>
+          <p class="hint" data-t>A bed that does not get out of the way is the single
+            most common reason a video sounds amateurish.</p>
+
+          <p class="k-label" data-t>Timing, in seconds</p>
+          <div class="k-numbers">
+            <label><span data-t>Comes in at</span>
+              <input type="number" id="start-at" class="k-input k-number" min="0" step="0.5" value="0">
+            </label>
+            <label><span data-t>Fade in</span>
+              <input type="number" id="fade-in" class="k-input k-number" min="0" step="0.5" value="0">
+            </label>
+            <label><span data-t>Fade out</span>
+              <input type="number" id="fade-out" class="k-input k-number" min="0" step="0.5" value="0">
+            </label>
+          </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="k-section cols" id="panel-save" hidden>
+      <div class="k-field">
+        <label for="format" data-t>What to write</label>
+        <div class="row" id="format-row">
+          <select id="format"></select>
+          <label class="k-check">
+            <input type="checkbox" id="remember-format">
+            <span data-t>Remember my choice</span>
+          </label>
+        </div>
+        <p class="hint" id="format-note"></p>
+      </div>
+
+      <div class="k-field" id="lossless-field">
+        <label class="k-check"><input type="checkbox" id="lossless"> <span data-t>Keep the sound lossless</span></label>
+        <div id="lossless-choice" hidden>
+          <label for="lossless-codec" data-t>Written as</label>
+          <select id="lossless-codec">
+            <option value="alac" data-t>ALAC</option>
+            <option value="flac" data-t>FLAC</option>
+          </select>
+          <p class="hint" id="lossless-note" hidden></p>
+        </div>
+        <p class="hint" data-t>The sound is not squeezed, so the file comes out much bigger. MOV and M4A cannot hold FLAC, so they get ALAC, which also loses nothing.</p>
+      </div>
+
+      <div class="k-field" id="dest-field">
+        <p class="k-label" data-t>Where it goes</p>
+        <div class="k-dest">
+          <span class="k-dest-path" id="destination" data-t>Working it out</span>
+          <button type="button" id="change-output" class="btn btn-ghost btn-tight" data-t>Somewhere else</button>
+        </div>
+      </div>
+
+      <!-- Only with a folder in: its results go into a new folder beside it
+           unless this is ticked (kept through Kit.store). -->
+      <div class="k-field" id="where-field" hidden>
+        <label class="k-check"><input type="checkbox" id="beside"> <span data-t>Save next to the originals instead</span></label>
+        <p class="hint" id="where-hint"></p>
+      </div>
+    </section>
+
+    <ul class="k-notes" id="notes" hidden></ul>
+
+    <button type="button" id="go" class="btn btn-primary btn-wide k-action" data-t>Work on the sound</button>
+
+    <!-- Working, done and failed, from the kit (Kit.run in app.js). -->
+    <div id="run"></div>
+    <ul id="batch-details" class="k-notes batch-details" data-t-aria-label="What happened to each file" hidden></ul>
+    <!-- Moved into the done card's buttons by app.js, once the card exists. -->
+    <button type="button" id="result-play" class="btn btn-ghost" data-t hidden>Hear how it came out</button>
+  </div>
+
+</main>
+</div>
+
+<footer id="footer"></footer>
+
+<!-- strings.js first: every language's words, which kit.js reads as it
+     starts (generated by bin/strings, never edited by hand). -->
+<script src="strings.js"></script>
+<script src="../switches.js"></script>
+<script src="../plan.js"></script>
+<script src="kit/kit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

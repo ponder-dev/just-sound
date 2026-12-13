@@ -1,0 +1,70 @@
+DECIDED 2026-08-28: concept-action. Just Sound is done.
+
+Three lanes were run in parallel, each iterating against the icon critic, on the
+brief that the three previous attempts had all failed the same way: an audio NOUN
+placed ON film. A + B, not A doing something to B.
+
+  action    CHOSEN. A loose soundtrack being drawn into a strip of film. The wave
+            is wild outside and levelled inside, and the film is what it has to fit
+            within. No microphone, speaker, waveform badge or note anywhere in the
+            file: the name carries "sound", the mark supplies "video", which is what
+            the sheet asks of it.
+
+  borrowed  Rejected, and its NEGATIVE FINDING is the most valuable thing the round
+            produced, so it is recorded here rather than lost with the renders.
+            THERE IS NO CC FOR THIS TOOL. Captions are an OPTIONAL feature of a
+            video, so they needed a badge, one was made, and everybody holds it.
+            Audio is the DEFAULT state of a video and never needed one. So the audio
+            badges that exist are either owned (Dolby, DTS, THX, out on the sheet's
+            first borrowing test) or not actually held by the audience. Everything
+            unowned and universal, speaker, waveform, headphones, note, microphone,
+            means "sound", which is the AMBIGUOUS HALF of this tool's name: it
+            restates the question instead of answering it. The sheet's second test
+            cannot be passed here. A second constraint nobody had written down: the
+            borrowed route's strongest form in this family is a two letter badge,
+            and Just Caption already owns that silhouette at 32.
+
+  material  Rejected on execution, not on reasoning. Its lane was the only one free
+            to conclude film is the wrong material and it argued the opposite well:
+            film is the only material in the house vocabulary that physically
+            contains BOTH streams, which matters because the program copies the
+            picture through untouched and rebuilds only the audio. But the lifted
+            stripe read as furniture at 32, independently, to two viewers.
+
+WHAT THE CHOSEN LANE THEN NEEDED, all after selection, all measured
+
+  The aperture step was abandoned after three attempts. The idea was right, the
+  film's edge cutting the sound down, and it does not draw at this scale. At the
+  film's full half height the wave is taller than the film is at its LEFTMOST
+  column, because the strip has rounded corners, so it stuck out past the curve and
+  read as sound spilling AROUND the film. At the corner tangent the spill stopped
+  and left a swell, the wave fattening up to meet the film, which reads as the film
+  BLOCKING it. At the lane height, the same swell smaller. The original tapers in
+  and looks right, and that is not luck: a signal going somewhere narrows toward the
+  opening. The action is carried by the amplitude collapse instead, PEAK 200 against
+  IN_PEAK 40, measured at 32 as a 6:1 height drop across seven columns. That
+  survives a resample; a step at one column never did, which is why the version
+  claiming a 72 unit step measured 1.82.
+
+  Levelled is not flat and it is not a sine. The soundtrack inside the film is still
+  spiky, just smaller and even: the peaks agree with each other, which is the point
+  being made, but no two are the same height and the gaps are not the same width.
+  Written by hand so the wave is identical every build.
+
+  Framing went back to the family's zoom standard, one whole frame centred with a
+  part frame either side, as Just Cut and Just Overlay do it. It had been changed to
+  pin because a frame line landed 44 units inside the mouth and the wave disappeared
+  into the gutter beside it. That was a symptom of the aperture experiment, not a
+  framing fault.
+
+  Three faults were in the SHARED FILM PART, so they were four icons' faults:
+  perforations at 95% opacity took colour from the film body and made the two rails
+  different whites; the body gradient ran straight down so its full range fell
+  across 298 units and the rails read as different materials; and the lit top edge
+  was a hard 18% band that on dark stock read as an extra line of light grey laid on
+  the strip. strip() had also silently forked into a fourth copy. All fixed in all
+  four, checksums re-converged.
+
+Generators kept: make-icon.candidates.mjs is the three rejected attempts a, b and c.
+The other two lanes' generators are /tmp only and are gone; their renders and notes
+are here.

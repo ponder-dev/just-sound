@@ -1,0 +1,82 @@
+/* Just Sound's own styles. Everything else, from the page to the run part, is
+   the kit's (kit/kit.css); what is here is only what Just Sound alone has, and
+   uses the kit's tokens. */
+
+/* The two players are never seen. Chromium's own transport is drawn in its own
+   light theme, in a shadow root that cannot be reached from here, so a white
+   pill would sit in the middle of a near black panel. The element decodes and
+   a button is the interface. */
+audio { display: none; }
+
+/* A button that plays what went in, or what came out, sits under the file row
+   and in the done card. */
+.hear { margin: 0 0 var(--space-4); }
+.hear:has(> [hidden]) { display: none; }
+
+/* A field whose controls are switched off. Dimmed rather than hidden, because
+   a control that vanishes takes its explanation with it, and the explanation
+   is usually the thing worth reading. */
+.dim > label, .dim .row { opacity: .4; }
+.dim input { pointer-events: none; }
+
+/* Room noise: the tick box stays live while its slider rests, so only the
+   slider and its number dim when the box is unticked. */
+#noise-field.noise-off #noise, #noise-field.noise-off .pill { opacity: .4; }
+#noise-field label, #format-row label { flex: none; white-space: nowrap; }
+#format-row select { min-width: 0; flex: 1; }
+
+/* Inside the music group, each part sits a little apart from the one before. */
+#music-fields > * + * { margin-top: var(--space-3); }
+#music-fields > .hint { margin-top: var(--space-2); }
+
+/* The main button sticks to the foot of the window (the kit's .k-action), so a
+   control reached by Tab near the bottom must be scrolled clear of it, not
+   left behind it. Said on the controls themselves, since the scroller (#app)
+   is the kit's own part. */
+main input, main select, main textarea, main button:not(.k-action) { scroll-margin-bottom: 120px; }
+
+/* The place the file goes is the one thing that tells two files apart, so a
+   long path wraps to show all of it instead of being cut at the end. */
+#destination.long { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+
+/* What happened to each file in a folder run, in full: the list above clips. */
+.batch-details { margin-top: var(--space-3); }
+.batch-details li { overflow-wrap: anywhere; }
+
+/* The settings in tabs: the tab row shares its line with the button that plays
+   the file as it is, and each panel sets its fields side by side so a tab and
+   the main button fit the window without a scroll. */
+.side-head { display: flex; align-items: flex-end; gap: var(--space-4); margin-bottom: var(--space-2); }
+.side-head #side-tabs { flex: 1; margin: 0; }
+.side-head .hear { margin: 0 0 4px; display: flex; gap: var(--space-2); flex-shrink: 0; white-space: nowrap; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-6); align-items: start; padding-top: 0; padding-bottom: 0; margin-bottom: var(--space-3); }
+.cols > .full { grid-column: 1 / -1; }
+.cols > div { border-bottom: none; padding: var(--space-2) 0; min-width: 0; }
+.cols > .hint { margin: var(--space-2) 0; }
+#music-field.open > #music-fields { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--space-6); align-items: start; }
+#music-fields > * + * { margin-top: 0; }
+#music-fields > div > * + * { margin-top: var(--space-2); }
+#music-field.open > #music-fields { margin-top: var(--space-2); }
+#music-fields > div > .hint { margin-top: var(--space-2); }
+
+#run { margin-top: var(--space-2); }
+
+/* Stacked (the tab row hidden, every panel showing one under the other): three
+   columns, so the voice, level and save panels take a row each. */
+.side-head:has(#side-tabs[hidden]) ~ .cols { grid-template-columns: repeat(3, 1fr); column-gap: var(--space-5); margin-bottom: var(--space-3); }
+.side-head:has(#side-tabs[hidden]) ~ #panel-save { margin-bottom: var(--space-6); }
+.side-head:has(#side-tabs[hidden]) ~ .cols > .full { grid-column: 1 / -1; }
+
+/* The kit puts a fade above the sticky main button and a band of the page's
+   colour under it. Here the fade is a little shorter (it spans 4 to 8px over
+   the button) and the notes just above the button leave room for it, so a note
+   is never dimmed; the run part under the button starts below the band (12px of
+   offset and 12px of spread), so its top border is never covered. */
+#go {
+  box-shadow: 0 var(--space-3) 0 var(--space-3) var(--bg), 0 -4px 4px 2px var(--bg);
+}
+/* The 8px below the notes is taken back above them (it folds into the margin
+   before), so the page is no taller than before and the smallest window still fits. */
+#notes { margin: -8px 0 8px; }
+#run[data-state]:not([data-state="idle"]) { margin-top: 28px; }
+#run { scroll-margin-top: 40px; }

@@ -186,7 +186,6 @@ npm start
 ```sh
 npm test                 # the arithmetic, the graph, the promise, the command line, the contract
 npm run test:window      # boots the real window offscreen
-npm run test:all         # both
 npm run icon             # build/icon.svg, then the PNGs, then the icns
 npm run licences         # rebuilds the credits screen from the notices
 ./scripts/install-hooks.sh   # once per checkout: refuses to move a tag already pushed

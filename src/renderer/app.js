@@ -137,6 +137,9 @@ start.buttons.choose.id = 'browse';
 start.buttons.change.id = 'change-video';
 if (start.buttons.also) start.buttons.also.id = 'browse-folder';
 
+// Opened by a flow for one step: files handed in take the dropped-file path, a bar says where
+// this is, and Done and Skip answer (the kit's turn part). Outside a flow it does nothing.
+const belt = Kit.turn({ bridge: api.turn, onFiles: (paths) => intake(paths) });
 const run = Kit.run($('run'), {
   onCancel: () => cancelRun(),
   onReveal: () => { if (lastResult) api.revealFile(lastResult); },
@@ -714,6 +717,7 @@ async function go() {
     return;
   }
 
+  belt.made(result.path);   // in a flow, a result in the flow's folder wakes Done up
   showSingleDone(result);
   focusOn(run.buttons.reveal, run.buttons.again);
   inView();
@@ -962,6 +966,7 @@ function showBatchDone(items, stoppedAt, seconds, enhanced, focus) {
   }
   else title = failed.length ? t('Done. {done} worked on, {failed} could not be.', tally) : t('Done. {done} worked on.', tally);
 
+  if (focus) belt.made(done.map((it) => it.out));   // in a flow, every result sits in the flow's folder
   const folders = [...new Set(done.map((it) => it.folder).filter(Boolean))];
   const besideCount = done.filter((it) => !it.folder).length;
   let where = '';

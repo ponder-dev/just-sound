@@ -70,6 +70,17 @@ contextBridge.exposeInMainWorld('justsound', {
   // will actually serve the file, and refuses anything that was not chosen.
   fileUrl: (file) => `${MEDIA_SCHEME}://file/?p=${encodeURIComponent(file)}`,
 
+  // Your turn in a flow (the kit's, kit/turn.cjs): the flow this window was opened for, and the answer.
+  turn: {
+    current: () => ipcRenderer.invoke('kit:turn-current'),
+    answer: (a) => ipcRenderer.invoke('kit:turn-answer', a),
+    onTurn: (cb) => {
+      const handler = (_e, info) => cb(info);
+      ipcRenderer.on('kit:turn', handler);
+      return () => ipcRenderer.removeListener('kit:turn', handler);
+    },
+  },
+
   /* The window's language (the kit's, kit/lang.cjs): telling main which one
      the page is in, so its pickers and messages follow, and opening the
      tool's own issue page for a wrong translation. Neither takes a URL: main

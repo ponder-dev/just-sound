@@ -72,6 +72,8 @@ const BRIDGE = [
   // translation opens the tool's own issue page, and a switch has main reload
   // the window, since a page cannot reload itself where navigation is refused.
   'language', 'translationMistake', 'openSibling', 'reloadWindow',
+  // Your turn in a flow (the kit's, kit/turn.cjs): an object of three functions.
+  'turn',
 ];
 // Not functions: the version main puts on argv for the start screen, and whether the
 // start screen has Choose a folder (Windows and Linux).
@@ -944,6 +946,130 @@ async function checkLanguageSwitch(win, ffmpeg) {
   }
 }
 
+/* --- your turn in a flow (CONTRACT.md section 13) ------------------------ */
+
+/*
+ * The belt opens the window with --belt-turn <handoff.json>. Drives the real
+ * window the way a flow does: a handoff that is not understood leaves the
+ * start screen alone; a good one loads the files as if dropped and shows the
+ * bar; the results land in the flow's folder with nothing beside the
+ * originals and no Save window; Done writes the done file (whole, outputs only
+ * in the folder) and Skip writes skipped.
+ */
+async function checkYourTurn(win, ffmpeg) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'justsound-turn-')));
+  const js = (code) => win.webContents.executeJavaScript(code);
+  const until = async (code, ms = 20000) => { for (let n = 0; n < ms / 100; n++) { try { if (await js(code)) return true; } catch (e) { /* between loads */ } await wait(100); } return false; };
+  const realSave = dialog.showSaveDialog;
+  let asked = 0;
+  dialog.showSaveDialog = async () => { asked++; return { canceled: true }; };
+  const belt = main.turn();
+  const run = path.join(root, 'run');
+  const inDir = path.join(root, 'in');
+  const one = path.join(inDir, 'voice.wav');
+  const two = path.join(inDir, 'second.wav');
+  const handoff = (n, files, extra = {}) => {
+    const work = path.join(run, `turn-${n}`);
+    fs.mkdirSync(work, { recursive: true });
+    const h = { schema: 'ponderdev.turn/1', flow: 'Podcast', step: n, of: 4, tool: 'justsound', files, address: null, args: [],
+      workDir: work, done: path.join(run, `turn-${n}.done.json`), rest: [{ tool: 'justmp3', mode: 'auto' }], ...extra };
+    const file = path.join(run, `turn-${n}.json`);
+    fs.writeFileSync(file, JSON.stringify(h));
+    return { h, file };
+  };
+  const bar = () => js(`(() => { const b = document.querySelector('.k-turn'); if (!b || b.hidden) return null;
+    return { where: b.querySelector('.k-turn-where').textContent, next: b.querySelector('.k-turn-next').textContent,
+      done: b.querySelector('.k-turn-done').disabled, actions: !b.querySelector('.k-turn-actions').hidden,
+      high: Math.round(b.getBoundingClientRect().height) }; })()`);
+  const open = async () => { await win.loadFile(path.join(RENDERER, 'index.html')); await wait(700); };
+  try {
+    fs.mkdirSync(inDir, { recursive: true });
+    makeTone(ffmpeg, one);
+    makeTone(ffmpeg, two);
+    const original = fs.readdirSync(inDir).sort().join();
+
+    // 1. A handoff that is not understood: the app starts as it always did.
+    const bad = handoff(1, [one], { schema: 'ponderdev.turn/9' });
+    if (belt.take(['app', '--belt-turn', bad.file])) problems.push('turn: a handoff with another schema was taken');
+    if (belt.take(['app', '--belt-turn', path.join(run, 'nothing.json')])) problems.push('turn: a handoff that is not there was taken');
+    if (belt.take(['app', '--belt-turn'])) problems.push('turn: a flag with no file was taken');
+    await open();
+    if (await bar()) problems.push('turn: a handoff that was not understood still showed the bar');
+    if (!(await js(`!document.getElementById('start').classList.contains('landed')`))) problems.push('turn: a handoff that was not understood did not leave the start screen');
+    if (belt.outputFor('x.m4a')) problems.push('turn: a handoff that was not understood still offered a folder');
+
+    // 2. A good one with one file: loaded as if dropped, the bar says where this is.
+    const a = handoff(2, [one]);
+    if (!belt.take(['app', '--belt-turn', a.file])) problems.push('turn: a good handoff was refused');
+    await open();
+    if (!(await until(`document.getElementById('start').classList.contains('landed')`))) problems.push('turn: the handed file did not load');
+    let b = await bar();
+    if (!b || b.where !== 'Step 2 of 4 in Podcast' || !/^Next: Just MP3/.test(b.next)) problems.push('turn: the bar says ' + JSON.stringify(b));
+    if (b && (!b.done || !b.actions)) problems.push('turn: Done was awake before there was a result: ' + JSON.stringify(b));
+    if (b && b.high > 40) problems.push('turn: the bar is ' + b.high + ' pixels tall, it should be one slim strip');
+    // the bar costs the window nothing, at the opening size and at the smallest
+    {
+      const sizes = [[main.WINDOW_OPTIONS.width, main.WINDOW_OPTIONS.height], [main.WINDOW_OPTIONS.minWidth, main.WINDOW_OPTIONS.minHeight]];
+      for (const p of await fitCheck(win, sizes)) problems.push(`fit in a flow: ${p}`);
+    }
+    await js(`document.getElementById('go').click()`);
+    if (!(await until(`document.getElementById('run').dataset.state === 'done'`))) problems.push('turn: the run did not finish: ' + await js(`document.getElementById('run').textContent`));
+    if (asked) problems.push('turn: it asked where to save, in a flow it should use the flow\'s folder');
+    const made = fs.readdirSync(a.h.workDir);
+    if (made.length !== 1) problems.push('turn: the flow\'s folder holds ' + JSON.stringify(made));
+    if (fs.readdirSync(inDir).sort().join() !== original) problems.push('turn: something was written beside the original: ' + fs.readdirSync(inDir).join());
+    b = await bar();
+    if (!b || b.done) problems.push('turn: Done did not wake up after the run: ' + JSON.stringify(b));
+    if (fs.existsSync(a.h.done)) problems.push('turn: the done file was written before Done was pressed');
+    await js(`document.querySelector('.k-turn-done').click()`);
+    if (!(await until(`/carries on/.test(document.querySelector('.k-turn-next').textContent)`))) problems.push('turn: the bar did not say the flow carries on');
+    if (!fs.existsSync(a.h.done)) problems.push('turn: Done wrote no done file');
+    else {
+      const o = JSON.parse(fs.readFileSync(a.h.done, 'utf8'));
+      if (o.schema !== 'ponderdev.turn-done/1' || o.status !== 'done' || o.outputs.length !== 1 || o.outputs[0] !== path.join(a.h.workDir, made[0])) problems.push('turn: the done file says ' + JSON.stringify(o));
+    }
+    if (fs.readdirSync(run).some((f) => f.endsWith('.tmp'))) problems.push('turn: a .tmp file was left by the done file');
+    if (belt.active) problems.push('turn: the turn is still open after Done');
+
+    // 3. Two files: a group, every result in the flow's folder, none beside the originals.
+    const c = handoff(3, [one, two]);
+    if (!belt.take(['app', '--belt-turn', c.file])) problems.push('turn: the group handoff was refused');
+    await open();
+    if (!(await until(`document.getElementById('start').classList.contains('landed')`))) problems.push('turn: the handed files did not load');
+    await js(`document.getElementById('go').click()`);
+    if (!(await until(`document.getElementById('run').dataset.state === 'done'`))) problems.push('turn: the group run did not finish');
+    const group = fs.readdirSync(c.h.workDir);
+    if (group.length !== 2) problems.push('turn: the flow\'s folder holds ' + JSON.stringify(group) + ' after two files');
+    if (fs.readdirSync(inDir).sort().join() !== original) problems.push('turn: a group run wrote beside the originals: ' + fs.readdirSync(inDir).join());
+    if (asked) problems.push('turn: a group run asked where to save');
+    await js(`document.querySelector('.k-turn-done').click()`);
+    await until(`/carries on/.test(document.querySelector('.k-turn-next').textContent)`);
+    if (!fs.existsSync(c.h.done)) problems.push('turn: Done wrote no done file for the group');
+    else {
+      const o = JSON.parse(fs.readFileSync(c.h.done, 'utf8'));
+      if (o.status !== 'done' || o.outputs.length !== 2 || o.outputs.some((f) => path.dirname(f) !== c.h.workDir)) problems.push('turn: the group done file says ' + JSON.stringify(o));
+    }
+
+    // 4. Skip: no result, nothing carried.
+    const d = handoff(4, [one]);
+    if (!belt.take(['app', '--belt-turn', d.file])) problems.push('turn: the skip handoff was refused');
+    await open();
+    b = await bar();
+    if (!b || b.where !== 'Step 4 of 4 in Podcast') problems.push('turn: the last bar says ' + JSON.stringify(b));
+    await js(`document.querySelector('.k-turn-skip').click()`);
+    await until(`/carries on/.test(document.querySelector('.k-turn-next').textContent)`);
+    const sk = fs.existsSync(d.h.done) ? JSON.parse(fs.readFileSync(d.h.done, 'utf8')) : null;
+    if (!sk || sk.status !== 'skipped' || sk.outputs.length) problems.push('turn: Skip wrote ' + JSON.stringify(sk));
+    if (fs.readdirSync(d.h.workDir).length) problems.push('turn: a skipped step left files in the flow\'s folder');
+  } catch (err) {
+    problems.push('turn: ' + err.message);
+  } finally {
+    dialog.showSaveDialog = realSave;
+    if (!win.isDestroyed()) { await win.loadFile(path.join(RENDERER, 'index.html')); await wait(500); }
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function withChoices(win, ffmpeg, seen) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justsound-choices-'));
   const page = (code) => win.webContents.executeJavaScript(`(async () => { ${seen} ${code} })()`);
@@ -1290,7 +1416,8 @@ const seen = `const seen = (n) => {
     const licences = document.getElementById('licences');
     return {
       bridgeIsThere: typeof window[${JSON.stringify('justsound')}] === 'object' && window[${JSON.stringify('justsound')}] !== null,
-      missing: ${JSON.stringify(BRIDGE)}.filter((k) => typeof bridge[k] !== 'function'),
+      missing: ${JSON.stringify(BRIDGE)}.filter((k) => k !== 'turn' && typeof bridge[k] !== 'function'),
+      turnBridge: bridge.turn && Object.keys(bridge.turn).sort().join(',') + ':' + Object.values(bridge.turn).every((f) => typeof f === 'function'),
       extra: Object.keys(bridge).filter((k) => !${JSON.stringify([...BRIDGE, ...BRIDGE_VALUES])}.includes(k)),
       bridgeVersion: bridge.version,
       mediaUrl: typeof bridge.fileUrl === 'function' ? bridge.fileUrl('/tmp/a b.mp4') : null,
@@ -1334,6 +1461,7 @@ const seen = `const seen = (n) => {
 
   if (!checks.bridgeIsThere) problems.push('the preload did not expose window.justsound at all');
   if (checks.missing.length) problems.push('the bridge is missing: ' + checks.missing.join(', '));
+  if (checks.turnBridge !== 'answer,current,onTurn:true') problems.push('the bridge\'s turn is not answer, current and onTurn: ' + checks.turnBridge);
   if (checks.extra.length) problems.push('the bridge exposes more than it promised: ' + checks.extra.join(', '));
   if (checks.node !== 'undefined/undefined') problems.push('node leaked into the page: ' + checks.node);
   if (!checks.kit) problems.push('the kit did not load, check kit/kit.js and the CSP');
@@ -1443,6 +1571,7 @@ const seen = `const seen = (n) => {
   } else {
     await withSound(win, ffmpeg, seen);
     try { await withChoices(win, ffmpeg, seen); } catch (err) { problems.push('the choices checks threw: ' + err.message); }
+    try { await checkYourTurn(win, ffmpeg); } catch (err) { problems.push('the your-turn checks threw: ' + err.message); }
     try { await checkLanguageSwitch(win, ffmpeg); } catch (err) { problems.push('the language checks threw: ' + err.message); }
   }
 

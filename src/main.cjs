@@ -47,6 +47,8 @@ const { scan, places, VIDEO, AUDIO } = require('./scan.cjs');
 const { language } = require('./kit/lang.cjs');
 const { offerMenuEntry } = require('./kit/desktop.cjs');
 const { family } = require('./kit/family.cjs');
+// Your turn in a flow (CONTRACT.md section 13): the belt opens this window with files handed in.
+const { create: createTurn } = require('./kit/turn.cjs');
 const words = language({
   ipcMain, shell,
   strings: require('./renderer/strings.js'),
@@ -82,6 +84,8 @@ function removePreview() {
 // starts an Open window in Downloads otherwise, which is usually empty and
 // filtered down to nothing, so it looks as if the files are not there.
 let lastOpenDir = null;
+// The flow the window was opened for, if any (set in registerHandlers, before the first window).
+let beltTurn = null;
 
 /*
  * The last measurements taken, and the files they were taken from.
@@ -389,7 +393,17 @@ function fitToScreen(opts) {
  * own window. Without that the test would be checking a renderer that has
  * nothing to talk to, and would miss a handler going missing here.
  */
-function registerHandlers() {
+function registerHandlers({ argv = process.argv } = {}) {
+  // Read before the first window is made. Files handed in go through the same
+  // door a dropped file does, and once the person says Done or Skip the window
+  // closes itself (a test keeps it open).
+  beltTurn = createTurn({
+    app, ipcMain, tool: 'justsound', argv,
+    admit: (paths) => admitPaths(paths),
+    getWindow: () => win,
+    afterAnswer: () => { if (process.env.JUST_TEST_NO_WINDOW !== '1') setTimeout(() => app.quit(), 1500); },
+  });
+
   // Nothing in this app navigates and nothing opens a second window of its
   // own, so both are refused rather than filtered. There is no allowlist to
   // get wrong if there is no allowlist.
@@ -401,7 +415,7 @@ function registerHandlers() {
   // Dropping a file is the same act of choosing as picking one, so it grants
   // the same permission. The paths can only have come from webUtils in the
   // preload, and allowMedia drops anything that does not resolve on disk.
-  ipcMain.handle('admit-dropped', async (_e, paths) => {
+  function admitPaths(paths) {
     const list = (Array.isArray(paths) ? paths : [paths]).filter((p) => typeof p === 'string');
     allowMedia(list);
     const admitted = list.filter((p) => {
@@ -409,7 +423,8 @@ function registerHandlers() {
     });
     if (admitted.length) lastOpenDir = path.dirname(admitted[0]);
     return admitted;
-  });
+  }
+  ipcMain.handle('admit-dropped', async (_e, paths) => admitPaths(paths));
 
   // The skill that ships with the app, for the start screen's Copy skill. Read
   // beside the app's own files, so it is the same text inside the packaged app
@@ -551,6 +566,9 @@ function registerHandlers() {
    */
   ipcMain.handle('suggest-output', async (_e, job) => {
     jobSources(job);
+    // In a flow the result goes in the flow's folder, not beside the original.
+    const dir = beltTurn && beltTurn.workDir;
+    if (dir) return plan.outputFor({ ...job, output: { ...(job.output || {}), dir, path: null } }, fs.existsSync);
     return plan.outputFor(job, fs.existsSync);
   });
 
@@ -564,6 +582,9 @@ function registerHandlers() {
     const formats = plan.OUTPUT_FORMATS;
     const chosen = formats[format] ? format : plan.DEFAULT_FORMAT;
     const order = [chosen, ...Object.keys(formats).filter((k) => k !== chosen)];
+    // In a flow the result goes into the flow's folder, under a free name, with no dialog.
+    const inTheFlow = beltTurn && defaultPath && beltTurn.outputFor(path.basename(String(defaultPath)));
+    if (inTheFlow) return withExtension(inTheFlow, chosen);
     const r = await dialog.showSaveDialog(win, {
       title: words.t('Where should the finished file go'),
       defaultPath: defaultPath || undefined,
@@ -588,7 +609,12 @@ function registerHandlers() {
     try {
       const sources = jobSources(job);
 
-      if (run) {
+      const flowDir = beltTurn && beltTurn.workDir;
+      if (flowDir) {
+        // In a flow every result lands in the flow's folder, whatever the page asked for.
+        const kept = !run && typeof out === 'string' && path.dirname(path.resolve(out)) === flowDir;
+        if (!kept) out = plan.outputFor({ ...job, output: { ...(job.output || {}), dir: flowDir, path: null } }, fs.existsSync);
+      } else if (run) {
         if (!placing || placing.run !== run || placing.beside !== Boolean(beside)) {
           placing = { run, beside: Boolean(beside), place: places({ beside }) };
         }
@@ -601,7 +627,7 @@ function registerHandlers() {
       // A save dialog will happily offer a file that already exists, and it
       // will happily offer the video itself, so both refusals live behind it
       // rather than in it. Said in a sentence somebody can act on.
-      if (!run) {
+      if (!run && !flowDir) {
         const settled = plan.settleOutput(out, job.output && job.output.format);
         if (settled.error) throw new Error(settled.error);
         out = settled.path;
@@ -635,7 +661,7 @@ function registerHandlers() {
       allowMedia([result.path]);
       try { produced.add(fs.realpathSync(result.path)); } catch (err) { /* nothing to record */ }
       if (where && where.folder) { try { produced.add(fs.realpathSync(where.folder)); } catch (err) { /* nothing to record */ } }
-      return { ok: true, path: result.path, enhanced: result.enhanced, fallback: Boolean(result.fallback), folder: where && where.folder, codec: lossless ? plan.losslessCodecFor(output.format, losslessCodec).codec : null };
+      return { ok: true, path: result.path, enhanced: result.enhanced, fallback: Boolean(result.fallback), folder: flowDir && run ? flowDir : where && where.folder, codec: lossless ? plan.losslessCodecFor(output.format, losslessCodec).codec : null };
     } catch (err) {
       // Stopped or failed: a results folder made for this file and left empty
       // goes again, up to the results folder itself, so nothing empty is left.
@@ -765,4 +791,5 @@ if (process.env.JUST_TEST_NO_WINDOW !== '1') {
 module.exports = {
   registerHandlers, serveMedia, allowMedia, requireAllowed, mediaUrl,
   binary, enhancerPath, useEnhancerInstead, WINDOW_OPTIONS, MEDIA_SCHEME, guardClose, withExtension,
+  turn: () => beltTurn,
 };

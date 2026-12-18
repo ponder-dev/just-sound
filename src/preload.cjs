@@ -108,6 +108,8 @@ contextBridge.exposeInMainWorld('justsound', {
   // What several picked or dropped paths hold, a folder's files included.
   gather: (paths) => ipcRenderer.invoke('gather', paths),
   pickMusic: () => ipcRenderer.invoke('pick-music'),
+  // The small picture for a chosen file: { kind: 'frame', src } or { kind: 'peaks', peaks }, or null.
+  picture: (file, kind) => ipcRenderer.invoke('picture', file, kind),
 
   // The whole job goes over, rather than a list of paths, because what needs
   // measuring depends on what the job reads: a bed has to be measured too, and

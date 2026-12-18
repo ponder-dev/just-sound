@@ -39,6 +39,7 @@ const engine = require('./engine.cjs');
 const plan = require('./plan.js');
 const switches = require('./switches.js');
 const binaries = require('./binaries.cjs');
+const pictures = require('./picture.cjs');
 const { scan, places, VIDEO, AUDIO } = require('./scan.cjs');
 
 // The window's language on this side too, so a picker's title and a question
@@ -541,6 +542,14 @@ function registerHandlers({ argv = process.argv } = {}) {
     if (r.canceled) return null;
     lastOpenDir = path.dirname(r.filePaths[0]);
     return allowMedia(r.filePaths)[0] || null;
+  });
+
+  // The small picture for a file the person chose: a frame of a video, the
+  // bars of a sound. Only a chosen file, and only ever made once.
+  ipcMain.handle('picture', async (_e, file, kind) => {
+    if (typeof file !== 'string' || (kind !== 'frame' && kind !== 'peaks')) return null;
+    requireAllowed([file]);
+    return pictures.picture(binary('ffmpeg'), file, kind, stamp(file));
   });
 
   /*

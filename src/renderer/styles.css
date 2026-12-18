@@ -80,3 +80,10 @@ main input, main select, main textarea, main button:not(.k-action) { scroll-marg
 #notes { margin: -8px 0 8px; }
 #run[data-state]:not([data-state="idle"]) { margin-top: 28px; }
 #run { scroll-margin-top: 40px; }
+
+/* Picture tiles for the chosen file and the music bed (the kit's tiles part):
+   one small tile, not a grid, sized so the smallest window still fits. */
+.item-tile { width: 72px; flex: none; grid-template-columns: 1fr; gap: 0; }
+#file-tile { margin-right: var(--space-3); }
+.item-row { display: flex; align-items: center; gap: var(--space-3); }
+#music-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }

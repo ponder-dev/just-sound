@@ -64,7 +64,7 @@ const problems = [];
 const BRIDGE = [
   'openSite', 'openLicences', 'revealFile', 'admitDropped', 'fileUrl',
   'skillText', 'openHowItWorks',
-  'pickFiles', 'pickFolder', 'gather', 'pickMusic', 'probe', 'suggestOutput', 'chooseOutput',
+  'pickFiles', 'pickFolder', 'gather', 'pickMusic', 'picture', 'probe', 'suggestOutput', 'chooseOutput',
   'processJob', 'cancel', 'onProgress',
   // Hear a preview: the first ten seconds through the current settings, and its stop.
   'preview', 'cancelPreview',

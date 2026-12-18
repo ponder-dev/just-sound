@@ -253,6 +253,78 @@ function job() {
 
 /* --- opening a file ----------------------------------------------------- */
 
+/* --- picture tiles ---------------------------------------------------------
+ * The chosen video or sound, and the music bed, are shown as the kit's picture
+ * tiles: a frame of a video (its length as the badge) or the bars of a sound.
+ * main makes each picture once with its own ffmpeg (api.picture); until it
+ * arrives, and when none can be made, the tile shows the kit's icon. */
+const pictureSeen = new Map();   // "kind|path" -> what main sent back, so a redraw asks again for nothing
+function drawBars(peaks) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 96; canvas.height = 60;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#6c8cff';
+  const w = 96 / peaks.length;
+  peaks.forEach((p, i) => {
+    const h = Math.max(2, p * 48);
+    ctx.fillRect(i * w + w * 0.15, 30 - h / 2, w * 0.7, h);
+  });
+  return canvas;
+}
+function pictureFor(box, file, kind, icon) {
+  const key = kind + '|' + file;
+  const put = (got) => {
+    if (!got || !box.isConnected) return;
+    const art = got.kind === 'frame' ? Object.assign(document.createElement('img'), { src: got.src, alt: '', draggable: false }) : drawBars(got.peaks);
+    box.querySelector('[data-icon]')?.remove();
+    box.prepend(art);
+  };
+  box.prepend(Kit.icon(icon));
+  if (pictureSeen.has(key)) return put(pictureSeen.get(key));
+  api.picture(file, kind).then((got) => { pictureSeen.set(key, got); put(got); }, () => {});
+}
+function tileOf(list, file, { caption = '', badge = '', hasVideo }) {
+  Kit.tiles.render(list, [{
+    id: file, caption, badge, title: fileName(file),
+    picture: (box) => pictureFor(box, file, hasVideo ? 'frame' : 'peaks', hasVideo ? 'video' : 'audio'),
+  }], { selected: file, decorate: (li) => li.querySelector('.k-tile-caption')?.remove() });
+  list.setAttribute('aria-label', fileName(file));
+  list.hidden = false;
+}
+// The one video or sound in the file row (not a folder, which keeps its icon).
+function fileTile(file, m) {
+  const row = $('start').querySelector('.k-file');
+  if (!row) return;
+  let list = $('file-tile');
+  if (!list) {
+    list = document.createElement('ul');
+    list.id = 'file-tile';
+    list.className = 'item-tile';
+    row.prepend(list);
+  }
+  const icon = row.querySelector(':scope > svg');
+  if (icon) icon.hidden = true;
+  tileOf(list, file, { badge: m.duration ? clockText(m.duration) : '', hasVideo: Boolean(m.hasVideo) });
+}
+function clearFileTile() {
+  const list = $('file-tile');
+  if (list) { list.replaceChildren(); list.hidden = true; }
+  const row = $('start').querySelector('.k-file');
+  const icon = row && row.querySelector(':scope > svg');
+  if (icon) icon.hidden = false;
+}
+// The music bed, beside its name on the Music tab.
+function musicTile() {
+  const list = $('music-tile');
+  if (!musicPath) { list.replaceChildren(); list.hidden = true; return; }
+  const d = measurements && measurements.music && measurements.music.duration;
+  tileOf(list, musicPath, { badge: d ? clockText(d) : '', hasVideo: false });
+}
+function setMusicName(file) {
+  $('music-name').textContent = file ? fileName(file) : t('No music chosen yet');
+  musicTile();
+}
+
 // Whatever came in, by the picker or a drop: one file goes the way it always
 // has (openVideo), and several files or a folder become a batch (takeMany).
 async function intake(paths) {
@@ -321,10 +393,11 @@ function settleOnNothing() {
   start.error('');
   run.reset();
   $('batch-details').hidden = true;
+  clearFileTile();
   $('music-on').checked = false;
   musicReveal.sync();
   $('music-error').hidden = true;
-  $('music-name').textContent = t('No music chosen yet');
+  setMusicName(null);
   whereField();
 }
 
@@ -386,7 +459,7 @@ function cannotRead(text) {
  */
 async function musicUnreadable(text) {
   musicPath = null;
-  $('music-name').textContent = t('No music chosen yet');
+  setMusicName(null);
   fail($('music-error'), text);
   await reread(cannotRead);
 }
@@ -402,7 +475,7 @@ async function reread(whenUnreadable) {
     } catch (err) {
       measurements = {};
       musicPath = null;
-      $('music-name').textContent = t('No music chosen yet');
+      setMusicName(null);
       fail($('music-error'), plainError(err));
     }
     return redraw();
@@ -425,6 +498,7 @@ async function reread(whenUnreadable) {
     icon: m.hasVideo ? 'video' : 'audio',
     facts: facts.join(' · '),
   });
+  fileTile(videoPath, m);
 
   /*
    * The channel repair, and what was actually found.
@@ -606,11 +680,12 @@ $('pick-music').addEventListener('click', async () => {
   if (!picked || busy) return;
   dropDone();
   musicPath = picked;
-  $('music-name').textContent = fileName(picked);
+  setMusicName(picked);
   $('music-error').hidden = true;
   // The bed has to be measured too, because how long it is decides whether it
   // runs out before the video does.
   await reread(musicUnreadable);
+  musicTile();
 });
 
 $('change-output').addEventListener('click', async () => {
@@ -1284,7 +1359,7 @@ async function restore() {
     if (typeof carry.tab === 'string') showTab(carry.tab);
     if (typeof carry.music === 'string' && carry.music) {
       musicPath = carry.music;
-      $('music-name').textContent = fileName(carry.music);
+      setMusicName(carry.music);
     }
     musicReveal.sync();
     if (typeof carry.destination === 'string' && carry.destination && !batch) {

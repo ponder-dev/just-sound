@@ -1,7 +1,7 @@
 {
   "name": "justsound",
   "productName": "Just Sound",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Make the audio in a video sound right. Clean up the voice, fix a recording that landed on one channel, set a sensible loudness, and sit music under the speech so it ducks when somebody talks. It all happens on your own machine.",
   "author": {
     "name": "PonderDev",

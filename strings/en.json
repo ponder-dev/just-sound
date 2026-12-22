@@ -1,7 +1,7 @@
 {
   "{format} cannot hold FLAC, so the sound is written as ALAC, which also loses nothing.": {
     "where": [
-      "src/renderer/app.js:1298"
+      "src/renderer/app.js:1299"
     ],
     "context": [
       ": t('{format} cannot hold FLAC, so the sound is written as ALAC, which also loses nothing.', { format: format.toUpperCase() }))"
@@ -9,7 +9,7 @@
   },
   "{n} file saved next to its original|{n} files saved next to their originals": {
     "where": [
-      "src/renderer/app.js:1055"
+      "src/renderer/app.js:1056"
     ],
     "context": [
       "where = t('{saved}. {beside}', { saved: first, beside: tn(besideCount, '{n} file saved next to its original', '{n} files saved next to their originals') });"
@@ -17,7 +17,7 @@
   },
   "{n} file with room noise taken out|{n} files with room noise taken out": {
     "where": [
-      "src/renderer/app.js:1072"
+      "src/renderer/app.js:1073"
     ],
     "context": [
       "detail: done.length ? [enhanced ? `${inWords(seconds)}, ${tn(enhanced, '{n} file with room noise taken out', '{n} files with room noise taken out')}` : inWords(seconds), codecs.length ? t('The sound was kept lossless, wr"
@@ -25,8 +25,8 @@
   },
   "{name} could not be read as a video or sound file: {reason}": {
     "where": [
-      "src/engine.cjs:480",
-      "src/renderer/app.js:858"
+      "src/engine.cjs:509",
+      "src/renderer/app.js:859"
     ],
     "context": [
       "? say().t('{name} could not be read as a video or sound file: {reason}', { name: path.basename(file), reason: said })",
@@ -35,8 +35,8 @@
   },
   "{name} could not be read as a video or sound file: it holds text, not a picture or sound.": {
     "where": [
-      "src/engine.cjs:491",
-      "src/renderer/app.js:860"
+      "src/engine.cjs:520",
+      "src/renderer/app.js:861"
     ],
     "context": [
       "throw new Error(say().t('{name} could not be read as a video or sound file: it holds text, not a picture or sound.', { name: path.basename(file) }));",
@@ -45,8 +45,8 @@
   },
   "{name} could not be read as a video or sound file.": {
     "where": [
-      "src/engine.cjs:481",
-      "src/renderer/app.js:859"
+      "src/engine.cjs:510",
+      "src/renderer/app.js:860"
     ],
     "context": [
       ": say().t('{name} could not be read as a video or sound file.', { name: path.basename(file) }));",
@@ -55,7 +55,7 @@
   },
   "{name} is a picture, not a video or sound file.": {
     "where": [
-      "src/engine.cjs:494"
+      "src/engine.cjs:523"
     ],
     "context": [
       "throw new Error(say().t('{name} is a picture, not a video or sound file.', { name: path.basename(file) }));"
@@ -63,7 +63,7 @@
   },
   "{name} is empty: it has no video or sound in it.": {
     "where": [
-      "src/engine.cjs:458"
+      "src/engine.cjs:487"
     ],
     "context": [
       "throw Object.assign(new Error(say().t('{name} is empty: it has no video or sound in it.', { name: path.basename(file) })), { empty: true });"
@@ -71,7 +71,7 @@
   },
   "{name} is empty: there is nothing in the file to read. It may be a download that did not finish.": {
     "where": [
-      "src/main.cjs:198"
+      "src/main.cjs:187"
     ],
     "context": [
       "if (st && st.isFile() && st.size === 0) throw new Error(words.t('{name} is empty: there is nothing in the file to read. It may be a download that did not finish.', { name: path.basename(f) }));"
@@ -79,7 +79,7 @@
   },
   "{name} is named as a {ext} file but the job writes {written}. Pick one.": {
     "where": [
-      "src/plan.js:562"
+      "src/plan.js:596"
     ],
     "context": [
       "? planWords.t('{name} is named as a {ext} file but the job writes {written}. Pick one.', { name, ext, written: shape.ext })"
@@ -87,7 +87,7 @@
   },
   "{name}: {text}": {
     "where": [
-      "src/renderer/app.js:894"
+      "src/renderer/app.js:895"
     ],
     "context": [
       "li.textContent = startsWithName(text, it.name) ? text : t('{name}: {text}', { name: it.name, text });"
@@ -95,7 +95,7 @@
   },
   "{name}: name it with one of {extensions}, which decides what is written.": {
     "where": [
-      "src/plan.js:563"
+      "src/plan.js:597"
     ],
     "context": [
       ": planWords.t('{name}: name it with one of {extensions}, which decides what is written.', { name, extensions: Object.values(OUTPUT_FORMATS).map((f) => f.ext).join(', ') }),"
@@ -103,7 +103,7 @@
   },
   "{saved}. {beside}": {
     "where": [
-      "src/renderer/app.js:1055"
+      "src/renderer/app.js:1056"
     ],
     "context": [
       "where = t('{saved}. {beside}', { saved: first, beside: tn(besideCount, '{n} file saved next to its original', '{n} files saved next to their originals') });"
@@ -111,7 +111,7 @@
   },
   "{width} by {height}": {
     "where": [
-      "src/renderer/app.js:494"
+      "src/renderer/app.js:495"
     ],
     "context": [
       "if (m.hasVideo && m.width) facts.push(t('{width} by {height}', { width: m.width, height: m.height }));"
@@ -119,7 +119,7 @@
   },
   "A bed that does not get out of the way is the single most common reason a video sounds amateurish.": {
     "where": [
-      "src/renderer/index.html:151"
+      "src/renderer/index.html:163"
     ],
     "context": [
       "<p class=\"hint\" data-t>A bed that does not get out of the way is the single"
@@ -127,7 +127,7 @@
   },
   "A bed that ducks out of the way whenever somebody speaks.": {
     "where": [
-      "src/renderer/index.html:127"
+      "src/renderer/index.html:139"
     ],
     "context": [
       "<p class=\"hint\" id=\"music-note\" data-t>A bed that ducks out of the way whenever"
@@ -135,7 +135,7 @@
   },
   "A file is still being worked on.": {
     "where": [
-      "src/main.cjs:756"
+      "src/main.cjs:745"
     ],
     "context": [
       "message: words.t('A file is still being worked on.'),"
@@ -151,7 +151,7 @@
   },
   "A preview could not be made: {why}": {
     "where": [
-      "src/main.cjs:724"
+      "src/main.cjs:713"
     ],
     "context": [
       "return { ok: false, error: words.t('A preview could not be made: {why}', { why: String((err && err.message) || err) }) };"
@@ -167,7 +167,7 @@
   },
   "ALAC": {
     "where": [
-      "src/renderer/index.html:189"
+      "src/renderer/index.html:201"
     ],
     "context": [
       "<option value=\"alac\" data-t>ALAC</option>"
@@ -175,7 +175,7 @@
   },
   "Audio": {
     "where": [
-      "src/main.cjs:540"
+      "src/main.cjs:529"
     ],
     "context": [
       "filters: [{ name: words.t('Audio'), extensions: AUDIO_EXTENSIONS }],"
@@ -191,7 +191,7 @@
   },
   "Choose a music bed": {
     "where": [
-      "src/main.cjs:537"
+      "src/main.cjs:526"
     ],
     "context": [
       "title: words.t('Choose a music bed'),"
@@ -199,7 +199,7 @@
   },
   "Choose a music file": {
     "where": [
-      "src/renderer/index.html:137"
+      "src/renderer/index.html:149"
     ],
     "context": [
       "<p class=\"hint\"><button type=\"button\" id=\"pick-music\" class=\"btn btn-ghost btn-tight\" data-t>Choose a music file</button></p>"
@@ -207,7 +207,7 @@
   },
   "Choose videos or sound files": {
     "where": [
-      "src/main.cjs:497"
+      "src/main.cjs:486"
     ],
     "context": [
       "title: words.t('Choose videos or sound files'),"
@@ -231,7 +231,7 @@
   },
   "Cleaning the voice up": {
     "where": [
-      "src/engine.cjs:656"
+      "src/engine.cjs:690"
     ],
     "context": [
       "onProgress: () => onProgress({ stage: say().t('Cleaning the voice up'), progress: 0.5 }),"
@@ -239,7 +239,7 @@
   },
   "Comes in at": {
     "where": [
-      "src/renderer/index.html:156"
+      "src/renderer/index.html:168"
     ],
     "context": [
       "<label><span data-t>Comes in at</span>"
@@ -247,7 +247,7 @@
   },
   "Could not work out a name ({reason}). Choose Somewhere else to pick one.": {
     "where": [
-      "src/renderer/app.js:636"
+      "src/renderer/app.js:637"
     ],
     "context": [
       "destinationProblem = t('Could not work out a name ({reason}). Choose Somewhere else to pick one.', { reason: plainError(err) });"
@@ -255,7 +255,7 @@
   },
   "Done. {done} worked on, {failed} could not be.": {
     "where": [
-      "src/renderer/app.js:1042"
+      "src/renderer/app.js:1043"
     ],
     "context": [
       "else title = failed.length ? t('Done. {done} worked on, {failed} could not be.', tally) : t('Done. {done} worked on.', tally);"
@@ -263,7 +263,7 @@
   },
   "Done. {done} worked on.": {
     "where": [
-      "src/renderer/app.js:1042"
+      "src/renderer/app.js:1043"
     ],
     "context": [
       "else title = failed.length ? t('Done. {done} worked on, {failed} could not be.', tally) : t('Done. {done} worked on.', tally);"
@@ -287,7 +287,7 @@
   },
   "Duck it under the speech": {
     "where": [
-      "src/renderer/index.html:149"
+      "src/renderer/index.html:161"
     ],
     "context": [
       "<span data-t>Duck it under the speech</span>"
@@ -295,7 +295,7 @@
   },
   "Each file is looked at on its own. A side is only copied across on one that landed on one channel; the rest are left alone.": {
     "where": [
-      "src/renderer/app.js:370"
+      "src/renderer/app.js:371"
     ],
     "context": [
       "$('repair-note').textContent = t('Each file is looked at on its own. A side is only copied across on one that landed on one channel; the rest are left alone.');"
@@ -303,7 +303,7 @@
   },
   "Each file is written as its own kind: the same container where it can be, otherwise M4A for sound and MP4 for video. A picture, where there is one, is copied across untouched.": {
     "where": [
-      "src/renderer/app.js:548"
+      "src/renderer/app.js:549"
     ],
     "context": [
       "? t('Each file is written as its own kind: the same container where it can be, otherwise M4A for sound and MP4 for video. A picture, where there is one, is copied across untouched.')"
@@ -311,7 +311,7 @@
   },
   "Each one is saved beside its original, as name-sound.": {
     "where": [
-      "src/renderer/app.js:413"
+      "src/renderer/app.js:414"
     ],
     "context": [
       "? t('Each one is saved beside its original, as name-sound.')"
@@ -327,7 +327,7 @@
   },
   "Fade in": {
     "where": [
-      "src/renderer/index.html:159"
+      "src/renderer/index.html:171"
     ],
     "context": [
       "<label><span data-t>Fade in</span>"
@@ -335,7 +335,7 @@
   },
   "Fade out": {
     "where": [
-      "src/renderer/index.html:162"
+      "src/renderer/index.html:174"
     ],
     "context": [
       "<label><span data-t>Fade out</span>"
@@ -343,7 +343,7 @@
   },
   "FLAC": {
     "where": [
-      "src/renderer/index.html:190"
+      "src/renderer/index.html:202"
     ],
     "context": [
       "<option value=\"flac\" data-t>FLAC</option>"
@@ -351,7 +351,7 @@
   },
   "FLAC does not fit in M4A or MOV, so those files get ALAC, which also loses nothing.": {
     "where": [
-      "src/renderer/app.js:1297"
+      "src/renderer/app.js:1298"
     ],
     "context": [
       "? t('FLAC does not fit in M4A or MOV, so those files get ALAC, which also loses nothing.')"
@@ -359,7 +359,7 @@
   },
   "Hear a preview": {
     "where": [
-      "src/renderer/app.js:1180",
+      "src/renderer/app.js:1181",
       "src/renderer/index.html:44"
     ],
     "context": [
@@ -369,8 +369,8 @@
   },
   "Hear how it came out": {
     "where": [
-      "src/renderer/app.js:826",
-      "src/renderer/index.html:221"
+      "src/renderer/app.js:827",
+      "src/renderer/index.html:233"
     ],
     "context": [
       "play($('result-player'), $('result-play'), t('Hear how it came out'), result.path);",
@@ -379,7 +379,7 @@
   },
   "Hear it as it is": {
     "where": [
-      "src/renderer/app.js:433",
+      "src/renderer/app.js:434",
       "src/renderer/index.html:43"
     ],
     "context": [
@@ -397,7 +397,7 @@
   },
   "How loud the music sits": {
     "where": [
-      "src/renderer/index.html:139"
+      "src/renderer/index.html:151"
     ],
     "context": [
       "<label for=\"volume\" class=\"k-label\" data-t>How loud the music sits</label>"
@@ -405,15 +405,23 @@
   },
   "it is not a video or sound file, or it is damaged or cut short": {
     "where": [
-      "src/engine.cjs:477"
+      "src/engine.cjs:506"
     ],
     "context": [
       "? say().t('it is not a video or sound file, or it is damaged or cut short')"
     ]
   },
+  "Just Sound's own copy of {name} is missing, so it cannot work on anything. Installing Just Sound again from ponderdev.com puts it back.": {
+    "where": [
+      "src/main.cjs:130"
+    ],
+    "context": [
+      "missing: () => words.t(\"Just Sound's own copy of {name} is missing, so it cannot work on anything. Installing Just Sound again from ponderdev.com puts it back.\", { name }),"
+    ]
+  },
   "Keep the sound lossless": {
     "where": [
-      "src/renderer/index.html:185"
+      "src/renderer/index.html:197"
     ],
     "context": [
       "<label class=\"k-check\"><input type=\"checkbox\" id=\"lossless\"> <span data-t>Keep the sound lossless</span></label>"
@@ -421,7 +429,7 @@
   },
   "Keep working": {
     "where": [
-      "src/main.cjs:752"
+      "src/main.cjs:741"
     ],
     "context": [
       "buttons: [words.t('Keep working'), words.t('Stop and quit')],"
@@ -429,10 +437,18 @@
   },
   "Lands on the loudness the video and music services normalise to anyway, so nothing gets quietly turned down later.": {
     "where": [
-      "src/renderer/index.html:116"
+      "src/renderer/index.html:128"
     ],
     "context": [
       "<p class=\"hint\" data-t>Lands on the loudness the video and music services"
+    ]
+  },
+  "Leave it": {
+    "where": [
+      "src/renderer/index.html:117"
+    ],
+    "context": [
+      "<option value=\"off\" data-t>Leave it</option>"
     ]
   },
   "Level": {
@@ -453,10 +469,18 @@
   },
   "M4A, sound only": {
     "where": [
-      "src/plan.js:220"
+      "src/plan.js:228"
     ],
     "context": [
       "case 'm4a': return planWords.t('M4A, sound only');"
+    ]
+  },
+  "Mains hum": {
+    "where": [
+      "src/renderer/index.html:112"
+    ],
+    "context": [
+      "<label for=\"hum\" data-t>Mains hum</label>"
     ]
   },
   "Make the audio in a video sound right.": {
@@ -469,7 +493,7 @@
   },
   "Making a preview": {
     "where": [
-      "src/renderer/app.js:1176"
+      "src/renderer/app.js:1177"
     ],
     "context": [
       "previewButton.textContent = t('Making a preview');"
@@ -485,8 +509,8 @@
   },
   "No music chosen yet": {
     "where": [
-      "src/renderer/app.js:324",
-      "src/renderer/index.html:134"
+      "src/renderer/app.js:325",
+      "src/renderer/index.html:146"
     ],
     "context": [
       "$('music-name').textContent = file ? fileName(file) : t('No music chosen yet');",
@@ -495,7 +519,7 @@
   },
   "No music file has been chosen": {
     "where": [
-      "src/engine.cjs:155"
+      "src/engine.cjs:156"
     ],
     "context": [
       "if (music && !music.path) throw new Error(say().t('No music file has been chosen'));"
@@ -503,7 +527,7 @@
   },
   "No music file has been chosen.": {
     "where": [
-      "src/plan.js:646"
+      "src/plan.js:688"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('No music file has been chosen.') });"
@@ -511,7 +535,7 @@
   },
   "no sound in it at all": {
     "where": [
-      "src/renderer/app.js:495"
+      "src/renderer/app.js:496"
     ],
     "context": [
       "facts.push(m.hasAudio ? (m.audioCodec ? t('sound: {codec}', { codec: m.audioCodec }) : t('sound: yes')) : t('no sound in it at all'));"
@@ -519,7 +543,7 @@
   },
   "Not a video or sound file": {
     "where": [
-      "src/renderer/app.js:867"
+      "src/renderer/app.js:868"
     ],
     "context": [
       "return unreadable(first) ? t('Not a video or sound file') : first;"
@@ -527,7 +551,7 @@
   },
   "Nothing was found to repair: either both channels are carrying sound or there is only one, as in a mono recording.": {
     "where": [
-      "src/renderer/app.js:520"
+      "src/renderer/app.js:521"
     ],
     "context": [
       ": t('Nothing was found to repair: either both channels are carrying sound or there is only one, as in a mono recording.');"
@@ -535,7 +559,7 @@
   },
   "Nowhere to put the sound": {
     "where": [
-      "src/engine.cjs:370"
+      "src/engine.cjs:373"
     ],
     "context": [
       "if (!wavPath) throw new Error(say().t('Nowhere to put the sound'));"
@@ -543,7 +567,7 @@
   },
   "Otherwise they go in a new folder beside it, {name} (sound), and the folder itself is left as it is.": {
     "where": [
-      "src/renderer/app.js:414"
+      "src/renderer/app.js:415"
     ],
     "context": [
       ": t('Otherwise they go in a new folder beside it, {name} (sound), and the folder itself is left as it is.', { name });"
@@ -551,7 +575,7 @@
   },
   "Put music under it": {
     "where": [
-      "src/renderer/index.html:125"
+      "src/renderer/index.html:137"
     ],
     "context": [
       "<span data-t>Put music under it</span>"
@@ -559,7 +583,7 @@
   },
   "Reading the voice": {
     "where": [
-      "src/engine.cjs:648"
+      "src/engine.cjs:682"
     ],
     "context": [
       "onProgress: (v) => onProgress({ stage: say().t('Reading the voice'), progress: v }),"
@@ -567,7 +591,7 @@
   },
   "Remember my choice": {
     "where": [
-      "src/renderer/index.html:178"
+      "src/renderer/index.html:190"
     ],
     "context": [
       "<span data-t>Remember my choice</span>"
@@ -583,7 +607,7 @@
   },
   "Room noise was taken out.": {
     "where": [
-      "src/renderer/app.js:823"
+      "src/renderer/app.js:824"
     ],
     "context": [
       "detail: [result.enhanced ? (result.fallback ? t('The room noise engine did not run, so the built-in filter took the noise out instead.') : t('Room noise was taken out.')) : '', result.codec ? t('The sound was kept lossle"
@@ -591,7 +615,7 @@
   },
   "Same as each file": {
     "where": [
-      "src/renderer/app.js:1267"
+      "src/renderer/app.js:1268"
     ],
     "context": [
       "if (batch) return t('Same as each file');"
@@ -599,8 +623,8 @@
   },
   "Same as the file": {
     "where": [
-      "src/renderer/app.js:1256",
-      "src/renderer/app.js:1268"
+      "src/renderer/app.js:1257",
+      "src/renderer/app.js:1269"
     ],
     "context": [
       "first.textContent = t('Same as the file');",
@@ -609,7 +633,7 @@
   },
   "Same as the file: {format}": {
     "where": [
-      "src/renderer/app.js:1269"
+      "src/renderer/app.js:1270"
     ],
     "context": [
       "return t('Same as the file: {format}', { format: rules.defaultFormatFor(videoPath, 'follow').toUpperCase() });"
@@ -617,7 +641,7 @@
   },
   "Saved {n} file in {count} new folders|Saved {n} files in {count} new folders": {
     "where": [
-      "src/renderer/app.js:1054"
+      "src/renderer/app.js:1055"
     ],
     "context": [
       ": tn(inFolders, 'Saved {n} file in {count} new folders', 'Saved {n} files in {count} new folders', { count: folders.length });"
@@ -625,7 +649,7 @@
   },
   "Saved {n} file next to the original in {folder}|Saved {n} files next to the originals in {folder}": {
     "where": [
-      "src/renderer/app.js:1060"
+      "src/renderer/app.js:1061"
     ],
     "context": [
       "? tn(done.length, 'Saved {n} file next to the original in {folder}', 'Saved {n} files next to the originals in {folder}', { folder: homes[0] })"
@@ -633,7 +657,7 @@
   },
   "Saved as {name} in {folder}": {
     "where": [
-      "src/renderer/app.js:751"
+      "src/renderer/app.js:752"
     ],
     "context": [
       "return elsewhere ? t('Saved as {name} in {folder}', { name, folder }) : t('Saved as {name}, next to the original in {folder}', { name, folder });"
@@ -641,7 +665,7 @@
   },
   "Saved as {name}, with the built-in filter": {
     "where": [
-      "src/renderer/app.js:1015"
+      "src/renderer/app.js:1016"
     ],
     "context": [
       "? t('Saved as {name}, with the built-in filter', { name: fileName(it.out) })"
@@ -649,7 +673,7 @@
   },
   "Set the loudness": {
     "where": [
-      "src/renderer/index.html:114"
+      "src/renderer/index.html:126"
     ],
     "context": [
       "<span data-t>Set the loudness</span>"
@@ -665,7 +689,7 @@
   },
   "Something else wrote to {name} while this was running, so it was left alone. Your file is at {path}": {
     "where": [
-      "src/engine.cjs:782"
+      "src/engine.cjs:816"
     ],
     "context": [
       "new Error(say().t('Something else wrote to {name} while this was running, so it was left alone. Your file is at {path}', { name: path.basename(out), path: tmp })),"
@@ -673,7 +697,7 @@
   },
   "Something is already being worked on": {
     "where": [
-      "src/main.cjs:614"
+      "src/main.cjs:603"
     ],
     "context": [
       "if (running) return { ok: false, error: words.t('Something is already being worked on') };"
@@ -681,8 +705,8 @@
   },
   "Something went wrong": {
     "where": [
-      "src/renderer/app.js:1105",
-      "src/renderer/app.js:1238"
+      "src/renderer/app.js:1106",
+      "src/renderer/app.js:1239"
     ],
     "context": [
       "return text.replace(/^Error invoking remote method '[^']*': (?:\\w*Error: )?/, '') || t('Something went wrong');",
@@ -691,7 +715,7 @@
   },
   "sound: {codec}": {
     "where": [
-      "src/renderer/app.js:495"
+      "src/renderer/app.js:496"
     ],
     "context": [
       "facts.push(m.hasAudio ? (m.audioCodec ? t('sound: {codec}', { codec: m.audioCodec }) : t('sound: yes')) : t('no sound in it at all'));"
@@ -699,7 +723,7 @@
   },
   "sound: yes": {
     "where": [
-      "src/renderer/app.js:495"
+      "src/renderer/app.js:496"
     ],
     "context": [
       "facts.push(m.hasAudio ? (m.audioCodec ? t('sound: {codec}', { codec: m.audioCodec }) : t('sound: yes')) : t('no sound in it at all'));"
@@ -707,7 +731,7 @@
   },
   "Starting": {
     "where": [
-      "src/renderer/app.js:762"
+      "src/renderer/app.js:763"
     ],
     "context": [
       "run.working({ what: t('Starting'), fraction: 0, file: fileName(videoPath) });"
@@ -715,9 +739,9 @@
   },
   "Stop": {
     "where": [
-      "src/renderer/app.js:1139",
-      "src/renderer/app.js:1178",
-      "src/renderer/app.js:1180"
+      "src/renderer/app.js:1140",
+      "src/renderer/app.js:1179",
+      "src/renderer/app.js:1181"
     ],
     "context": [
       "node.onplay = () => { button.textContent = t('Stop'); };",
@@ -727,7 +751,7 @@
   },
   "Stopped": {
     "where": [
-      "src/main.cjs:683"
+      "src/main.cjs:672"
     ],
     "context": [
       "if (err && err.cancelled) return { ok: false, cancelled: true, error: words.t('Stopped') };"
@@ -735,7 +759,7 @@
   },
   "Stopped after {tried} of {total}. {done} worked on, {failed} could not be, {unstarted} not started.": {
     "where": [
-      "src/renderer/app.js:1037"
+      "src/renderer/app.js:1038"
     ],
     "context": [
       "if (failed.length && unstarted) title = t('Stopped after {tried} of {total}. {done} worked on, {failed} could not be, {unstarted} not started.', tally);"
@@ -743,7 +767,7 @@
   },
   "Stopped after {tried} of {total}. {done} worked on, {failed} could not be.": {
     "where": [
-      "src/renderer/app.js:1038"
+      "src/renderer/app.js:1039"
     ],
     "context": [
       "else if (failed.length) title = t('Stopped after {tried} of {total}. {done} worked on, {failed} could not be.', tally);"
@@ -751,7 +775,7 @@
   },
   "Stopped after {tried} of {total}. {done} worked on, {unstarted} not started.": {
     "where": [
-      "src/renderer/app.js:1039"
+      "src/renderer/app.js:1040"
     ],
     "context": [
       "else if (unstarted) title = t('Stopped after {tried} of {total}. {done} worked on, {unstarted} not started.', tally);"
@@ -759,10 +783,18 @@
   },
   "Stopped after {tried} of {total}. {done} worked on.": {
     "where": [
-      "src/renderer/app.js:1040"
+      "src/renderer/app.js:1041"
     ],
     "context": [
       "else title = t('Stopped after {tried} of {total}. {done} worked on.', tally);"
+    ]
+  },
+  "Take it out if found": {
+    "where": [
+      "src/renderer/index.html:114"
+    ],
+    "context": [
+      "<option value=\"auto\" data-t>Take it out if found</option>"
     ]
   },
   "Take out room noise": {
@@ -783,7 +815,7 @@
   },
   "That is one of the files being read. Just Sound never writes over your originals, so pick another name.": {
     "where": [
-      "src/main.cjs:648"
+      "src/main.cjs:637"
     ],
     "context": [
       "throw new Error(words.t('That is one of the files being read. Just Sound never writes over your originals, so pick another name.'));"
@@ -791,7 +823,7 @@
   },
   "That step exited with {code}": {
     "where": [
-      "src/engine.cjs:613"
+      "src/engine.cjs:647"
     ],
     "context": [
       "return reject(Object.assign(new Error(why || say().t('That step exited with {code}', { code })), { code, stderr }));"
@@ -799,7 +831,7 @@
   },
   "The {name} setting is {value}, outside the 0 to 100 these run on, so it will be pulled back to the nearest end.": {
     "where": [
-      "src/plan.js:637"
+      "src/plan.js:679"
     ],
     "context": [
       "message: planWords.t('The {name} setting is {value}, outside the 0 to 100 these run on, so it will be pulled back to the nearest end.', { name, value }),"
@@ -807,7 +839,7 @@
   },
   "The extra cleanup finished without producing a file": {
     "where": [
-      "src/engine.cjs:660"
+      "src/engine.cjs:694"
     ],
     "context": [
       "if (!fs.existsSync(cleaned)) throw new Error(say().t('The extra cleanup finished without producing a file'));"
@@ -815,15 +847,31 @@
   },
   "The file could not be worked on. The list says why.|None of the {n} files could be worked on. The list says why for each.": {
     "where": [
-      "src/renderer/app.js:1026"
+      "src/renderer/app.js:1027"
     ],
     "context": [
       "run.failed(tn(items.length, 'The file could not be worked on. The list says why.', 'None of the {n} files could be worked on. The list says why for each.'));"
     ]
   },
+  "The hum setting has to be auto, 50, 60 or off.": {
+    "where": [
+      "src/plan.js:664"
+    ],
+    "context": [
+      "problems.push({ level: 'error', message: planWords.t('The hum setting has to be auto, 50, 60 or off.') });"
+    ]
+  },
+  "The low buzz from a power supply or a cable, at 50 Hz in most of the world and 60 Hz in North America.": {
+    "where": [
+      "src/renderer/index.html:119"
+    ],
+    "context": [
+      "<p class=\"hint\" data-t>The low buzz from a power supply or a cable, at 50 Hz in"
+    ]
+  },
   "The music fades add up to {fades}s but it only plays for {plays}s, so they will run into each other.": {
     "where": [
-      "src/plan.js:690"
+      "src/plan.js:732"
     ],
     "context": [
       "message: planWords.t('The music fades add up to {fades}s but it only plays for {plays}s, so they will run into each other.', { fades: fades.toFixed(1), plays: bed.toFixed(1) }),"
@@ -831,7 +879,7 @@
   },
   "The music file has no sound in it, so there is nothing to put under the video. Choose a sound file.": {
     "where": [
-      "src/plan.js:664"
+      "src/plan.js:706"
     ],
     "context": [
       "message: planWords.t('The music file has no sound in it, so there is nothing to put under the video. Choose a sound file.'),"
@@ -839,7 +887,7 @@
   },
   "The music is set to come in at {start}s, after the video has already finished, so it will not be heard.": {
     "where": [
-      "src/plan.js:682"
+      "src/plan.js:724"
     ],
     "context": [
       "message: planWords.t('The music is set to come in at {start}s, after the video has already finished, so it will not be heard.', { start: startAt.toFixed(1) }),"
@@ -847,7 +895,7 @@
   },
   "The music is set to duck under the speech, but there is no speech in this video for it to duck under.": {
     "where": [
-      "src/plan.js:704"
+      "src/plan.js:746"
     ],
     "context": [
       "message: planWords.t('The music is set to duck under the speech, but there is no speech in this video for it to duck under.'),"
@@ -855,7 +903,7 @@
   },
   "The music is set to start {offset}s in, but that file is only {length}s long, so there would be nothing to play.": {
     "where": [
-      "src/plan.js:673"
+      "src/plan.js:715"
     ],
     "context": [
       "message: planWords.t('The music is set to start {offset}s in, but that file is only {length}s long, so there would be nothing to play.', { offset: offset.toFixed(1), length: musicDur.toFixed(1) }),"
@@ -863,7 +911,7 @@
   },
   "The music level is {volume}, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.": {
     "where": [
-      "src/plan.js:655"
+      "src/plan.js:697"
     ],
     "context": [
       "message: planWords.t('The music level is {volume}, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.', { volume }),"
@@ -871,7 +919,7 @@
   },
   "The music level is not a number.": {
     "where": [
-      "src/plan.js:651"
+      "src/plan.js:693"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('The music level is not a number.') });"
@@ -879,7 +927,7 @@
   },
   "The music runs out before the video does, so the last part will be silent under the speech.": {
     "where": [
-      "src/plan.js:696"
+      "src/plan.js:738"
     ],
     "context": [
       "message: planWords.t('The music runs out before the video does, so the last part will be silent under the speech.'),"
@@ -887,7 +935,7 @@
   },
   "The picture in this file is {codec}, which {format} cannot hold, and the picture is copied rather than re-encoded. Write MKV instead, or M4A for the sound alone.": {
     "where": [
-      "src/plan.js:718"
+      "src/plan.js:760"
     ],
     "context": [
       "message: planWords.t('The picture in this file is {codec}, which {format} cannot hold, and the picture is copied rather than re-encoded. Write MKV instead, or M4A for the sound alone.', { codec: String(m.videoCodec).toUp"
@@ -895,7 +943,7 @@
   },
   "The picture is copied across untouched, so nothing about it is re-encoded and nothing is lost.": {
     "where": [
-      "src/renderer/app.js:553"
+      "src/renderer/app.js:554"
     ],
     "context": [
       ": t('The picture is copied across untouched, so nothing about it is re-encoded and nothing is lost.');"
@@ -903,7 +951,7 @@
   },
   "The picture is copied across untouched, so nothing about it is re-encoded. A sound file in the list has no picture, so only its sound is written.": {
     "where": [
-      "src/renderer/app.js:550"
+      "src/renderer/app.js:551"
     ],
     "context": [
       "? t('The picture is copied across untouched, so nothing about it is re-encoded. A sound file in the list has no picture, so only its sound is written.')"
@@ -911,7 +959,7 @@
   },
   "The preview could not be played.": {
     "where": [
-      "src/renderer/app.js:1198"
+      "src/renderer/app.js:1199"
     ],
     "context": [
       "if (previewPath) { previewPath = null; fail($('preview-error'), t('The preview could not be played.')); }"
@@ -919,7 +967,7 @@
   },
   "The room noise engine did not run for {n} file, so the built-in filter took its noise out instead.|The room noise engine did not run for {n} files, so the built-in filter took their noise out instead.": {
     "where": [
-      "src/renderer/app.js:1072"
+      "src/renderer/app.js:1073"
     ],
     "context": [
       "detail: done.length ? [enhanced ? `${inWords(seconds)}, ${tn(enhanced, '{n} file with room noise taken out', '{n} files with room noise taken out')}` : inWords(seconds), codecs.length ? t('The sound was kept lossless, wr"
@@ -927,7 +975,7 @@
   },
   "The room noise engine did not run, so the built-in filter took the noise out instead": {
     "where": [
-      "src/engine.cjs:741"
+      "src/engine.cjs:775"
     ],
     "context": [
       "fallback = say().t('The room noise engine did not run, so the built-in filter took the noise out instead');"
@@ -935,7 +983,7 @@
   },
   "The room noise engine did not run, so the built-in filter took the noise out instead.": {
     "where": [
-      "src/renderer/app.js:823"
+      "src/renderer/app.js:824"
     ],
     "context": [
       "detail: [result.enhanced ? (result.fallback ? t('The room noise engine did not run, so the built-in filter took the noise out instead.') : t('Room noise was taken out.')) : '', result.codec ? t('The sound was kept lossle"
@@ -943,7 +991,7 @@
   },
   "The sound is not squeezed, so the file comes out much bigger. MOV and M4A cannot hold FLAC, so they get ALAC, which also loses nothing.": {
     "where": [
-      "src/renderer/index.html:194"
+      "src/renderer/index.html:206"
     ],
     "context": [
       "<p class=\"hint\" data-t>The sound is not squeezed, so the file comes out much bigger. MOV and M4A cannot hold FLAC, so they get ALAC, which also loses nothing.</p>"
@@ -951,7 +999,7 @@
   },
   "The sound is only on the left channel, so that side is copied to both.": {
     "where": [
-      "src/plan.js:622"
+      "src/plan.js:656"
     ],
     "context": [
       "? planWords.t('The sound is only on the left channel, so that side is copied to both.')"
@@ -959,7 +1007,7 @@
   },
   "The sound is only on the left, which is a camera fault rather than a mix. This copies the live side to both.": {
     "where": [
-      "src/renderer/app.js:516"
+      "src/renderer/app.js:517"
     ],
     "context": [
       "? t('The sound is only on the left, which is a camera fault rather than a mix. This copies the live side to both.')"
@@ -967,7 +1015,7 @@
   },
   "The sound is only on the right channel, so that side is copied to both.": {
     "where": [
-      "src/plan.js:623"
+      "src/plan.js:657"
     ],
     "context": [
       ": planWords.t('The sound is only on the right channel, so that side is copied to both.'),"
@@ -975,7 +1023,7 @@
   },
   "The sound is only on the right, which is a camera fault rather than a mix. This copies the live side to both.": {
     "where": [
-      "src/renderer/app.js:517"
+      "src/renderer/app.js:518"
     ],
     "context": [
       ": t('The sound is only on the right, which is a camera fault rather than a mix. This copies the live side to both.'))"
@@ -983,7 +1031,7 @@
   },
   "The sound on its own, with the picture left out. Useful for a podcast, or for piping into something that only wants audio.": {
     "where": [
-      "src/renderer/app.js:546"
+      "src/renderer/app.js:547"
     ],
     "context": [
       "? t('The sound on its own, with the picture left out. Useful for a podcast, or for piping into something that only wants audio.')"
@@ -991,8 +1039,8 @@
   },
   "The sound was kept lossless, written as {codec}.": {
     "where": [
-      "src/renderer/app.js:823",
-      "src/renderer/app.js:1072"
+      "src/renderer/app.js:824",
+      "src/renderer/app.js:1073"
     ],
     "context": [
       "detail: [result.enhanced ? (result.fallback ? t('The room noise engine did not run, so the built-in filter took the noise out instead.') : t('Room noise was taken out.')) : '', result.codec ? t('The sound was kept lossle",
@@ -1001,7 +1049,7 @@
   },
   "The video has not been measured: its length could not be read, so there is nothing to time the music against. Check that the file plays, then try again": {
     "where": [
-      "src/engine.cjs:163"
+      "src/engine.cjs:164"
     ],
     "context": [
       "throw new Error(say().t('The video has not been measured: its length could not be read, so there is nothing to time the music against. Check that the file plays, then try again'));"
@@ -1009,7 +1057,7 @@
   },
   "There are no videos or sound files in {label}.": {
     "where": [
-      "src/renderer/app.js:354"
+      "src/renderer/app.js:355"
     ],
     "context": [
       ": t('There are no videos or sound files in {label}.', { label }));"
@@ -1017,15 +1065,23 @@
   },
   "There is already a file with that name, and Just Sound never writes over one. Pick another name.": {
     "where": [
-      "src/main.cjs:651"
+      "src/main.cjs:640"
     ],
     "context": [
       "throw new Error(words.t('There is already a file with that name, and Just Sound never writes over one. Pick another name.'));"
     ]
   },
+  "There is mains hum at {hz} Hz, so it is taken out.": {
+    "where": [
+      "src/plan.js:666"
+    ],
+    "context": [
+      "problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: m.hum.found }) });"
+    ]
+  },
   "There is no picture in this file, so what is written is the sound on its own, in {format}. Choose M4A for a file most players treat as sound.": {
     "where": [
-      "src/renderer/app.js:552"
+      "src/renderer/app.js:553"
     ],
     "context": [
       "? t('There is no picture in this file, so what is written is the sound on its own, in {format}. Choose M4A for a file most players treat as sound.', { format: chosenFormat(videoPath).toUpperCase() })"
@@ -1033,7 +1089,7 @@
   },
   "There is no picture or sound in this file, so it is not a video or sound file Just Sound can work on.": {
     "where": [
-      "src/plan.js:607"
+      "src/plan.js:641"
     ],
     "context": [
       "message: planWords.t('There is no picture or sound in this file, so it is not a video or sound file Just Sound can work on.'),"
@@ -1041,7 +1097,7 @@
   },
   "There is no sound in this file, so there is nothing to repair.": {
     "where": [
-      "src/renderer/app.js:519"
+      "src/renderer/app.js:520"
     ],
     "context": [
       "? t('There is no sound in this file, so there is nothing to repair.')"
@@ -1049,7 +1105,7 @@
   },
   "There is no sound in this video to work on": {
     "where": [
-      "src/engine.cjs:167"
+      "src/engine.cjs:168"
     ],
     "context": [
       "if (!hasAudio && !music) throw new Error(say().t('There is no sound in this video to work on'));"
@@ -1057,7 +1113,7 @@
   },
   "There is no sound in this video, so there is nothing to work on. Add a music bed if you want one under it.": {
     "where": [
-      "src/plan.js:612"
+      "src/plan.js:646"
     ],
     "context": [
       "message: planWords.t('There is no sound in this video, so there is nothing to work on. Add a music bed if you want one under it.'),"
@@ -1065,7 +1121,7 @@
   },
   "There is no video to listen to": {
     "where": [
-      "src/engine.cjs:369"
+      "src/engine.cjs:372"
     ],
     "context": [
       "if (!videoPath) throw new Error(say().t('There is no video to listen to'));"
@@ -1073,7 +1129,7 @@
   },
   "There is no video to work on": {
     "where": [
-      "src/engine.cjs:152"
+      "src/engine.cjs:153"
     ],
     "context": [
       "if (!videoPath) throw new Error(say().t('There is no video to work on'));"
@@ -1081,7 +1137,7 @@
   },
   "There is no video to work on yet": {
     "where": [
-      "src/main.cjs:171"
+      "src/main.cjs:160"
     ],
     "context": [
       "if (!sources.length) throw new Error(words.t('There is no video to work on yet'));"
@@ -1089,7 +1145,7 @@
   },
   "There is no video to work on yet.": {
     "where": [
-      "src/plan.js:597"
+      "src/plan.js:631"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('There is no video to work on yet.') });"
@@ -1097,7 +1153,7 @@
   },
   "Timing, in seconds": {
     "where": [
-      "src/renderer/index.html:154"
+      "src/renderer/index.html:166"
     ],
     "context": [
       "<p class=\"k-label\" data-t>Timing, in seconds</p>"
@@ -1105,7 +1161,7 @@
   },
   "Video and sound": {
     "where": [
-      "src/main.cjs:500"
+      "src/main.cjs:489"
     ],
     "context": [
       "filters: [{ name: words.t('Video and sound'), extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS] }],"
@@ -1129,7 +1185,7 @@
   },
   "What happened to each file": {
     "where": [
-      "src/renderer/index.html:219"
+      "src/renderer/index.html:231"
     ],
     "context": [
       "<ul id=\"batch-details\" class=\"k-notes batch-details\" data-t-aria-label=\"What happened to each file\" hidden></ul>"
@@ -1137,7 +1193,7 @@
   },
   "What to write": {
     "where": [
-      "src/renderer/index.html:173"
+      "src/renderer/index.html:185"
     ],
     "context": [
       "<label for=\"format\" data-t>What to write</label>"
@@ -1145,7 +1201,7 @@
   },
   "Where should the finished file go": {
     "where": [
-      "src/main.cjs:598"
+      "src/main.cjs:587"
     ],
     "context": [
       "title: words.t('Where should the finished file go'),"
@@ -1153,7 +1209,7 @@
   },
   "Work on the sound": {
     "where": [
-      "src/renderer/index.html:215"
+      "src/renderer/index.html:227"
     ],
     "context": [
       "<button type=\"button\" id=\"go\" class=\"btn btn-primary btn-wide k-action\" data-t>Work on the sound</button>"
@@ -1161,8 +1217,8 @@
   },
   "Working it out": {
     "where": [
-      "src/renderer/app.js:558",
-      "src/renderer/index.html:200"
+      "src/renderer/app.js:559",
+      "src/renderer/index.html:212"
     ],
     "context": [
       "$('destination').textContent = destination || destinationProblem || t('Working it out');",
@@ -1171,7 +1227,7 @@
   },
   "Working on {n} of {total}": {
     "where": [
-      "src/renderer/app.js:918"
+      "src/renderer/app.js:919"
     ],
     "context": [
       "what: stopping ? t('Stopping') : t('Working on {n} of {total}', { n: at + 1, total: items.length }),"
@@ -1179,7 +1235,7 @@
   },
   "Working on the sound": {
     "where": [
-      "src/engine.cjs:762"
+      "src/engine.cjs:796"
     ],
     "context": [
       "onProgress: (v) => onProgress({ stage: say().t('Working on the sound'), progress: v }),"
@@ -1187,7 +1243,7 @@
   },
   "Written as": {
     "where": [
-      "src/renderer/index.html:187"
+      "src/renderer/index.html:199"
     ],
     "context": [
       "<label for=\"lossless-codec\" data-t>Written as</label>"

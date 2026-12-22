@@ -109,6 +109,18 @@
       </div>
 
       <div class="k-field">
+        <label for="hum" data-t>Mains hum</label>
+        <select id="hum">
+          <option value="auto" data-t>Take it out if found</option>
+          <option value="50">50 Hz</option>
+          <option value="60">60 Hz</option>
+          <option value="off" data-t>Leave it</option>
+        </select>
+        <p class="hint" data-t>The low buzz from a power supply or a cable, at 50 Hz in
+          most of the world and 60 Hz in North America.</p>
+      </div>
+
+      <div class="k-field">
         <label class="k-check">
           <input type="checkbox" id="normalise" checked>
           <span data-t>Set the loudness</span>

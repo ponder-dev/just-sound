@@ -44,6 +44,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const plan = require('./plan.js');
+const { detectHum, RATE: HUM_RATE } = require('./hum.cjs');
 
 // What this file says to a person goes through plan's words (plan.useWords):
 // English for the command line, the window's language once main hands its
@@ -203,7 +204,9 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
     F.push(`[${enhancedIdx}:a]asetpts=PTS-STARTPTS,${[...polish, AUDIO_NORM].join(',')}[voice]`);
   } else if (hasAudio) {
     const fix = job.repairChannels === false ? null : channelFixFilter(measurements.channelFix);
-    F.push(`[0:a]${[...(fix ? [fix] : []), ...(builtIn ? [builtIn] : []), ...polish, AUDIO_NORM].join(',')}[voice]`);
+    // Hum comes out first, so nothing later is working on it or turning it up.
+    const hum = plan.humFilter(job, measurements);
+    F.push(`[0:a]${[...(fix ? [fix] : []), ...(hum ? [hum] : []), ...(builtIn ? [builtIn] : []), ...polish, AUDIO_NORM].join(',')}[voice]`);
   } else {
     // Music under a video with no sound of its own. The bed still has to be
     // mixed against something, and silence of the right length is that thing.
@@ -354,7 +357,7 @@ function losslessArgs(format, codec) {
  * writes, and because coming back in at the working rate means the cleaned
  * file drops into the graph with nothing else done to it.
  *
- * The channel repair is applied here rather than afterwards. A model handed a
+ * The channel repair and the hum notches are applied here rather than afterwards. A model handed a
  * track that is silent on one side treats the silence as something to work on,
  * and the repair is free at this point since the sound is being rewritten
  * anyway. buildProcess knows this and does not repeat it.
@@ -370,6 +373,7 @@ function buildVoiceExtract(job = {}, measurements = {}, wavPath, opts = {}) {
   if (!wavPath) throw new Error(say().t('Nowhere to put the sound'));
 
   const fix = job.repairChannels === false ? null : channelFixFilter(measurements.channelFix);
+  const before = [fix, plan.humFilter(job, measurements)].filter(Boolean).join(',');
 
   return {
     args: [
@@ -378,7 +382,7 @@ function buildVoiceExtract(job = {}, measurements = {}, wavPath, opts = {}) {
       ...(limit ? ['-t', String(limit)] : []),
       '-i', videoPath,
       '-vn', '-map', '0:a:0',
-      ...(fix ? ['-af', fix] : []),
+      ...(before ? ['-af', before] : []),
       '-ar', String(AUDIO_RATE), '-ac', '2',
       '-c:a', 'pcm_s16le', '-f', 'wav',
       wavPath,
@@ -448,6 +452,31 @@ async function probeChannelBalance(ffmpeg, file) {
   if (left - right > 12) return 'left';
   if (right - left > 12) return 'right';
   return null;
+}
+
+/*
+ * Mains hum (hum.cjs): the first sound stream as mono samples at a low rate,
+ * ten minutes of it at most, since hum does not come and go. Null when ffmpeg
+ * would not decode it: the run then leaves the sound as it is, or notches the
+ * frequency the person named.
+ */
+function probeHum(ffmpeg, file) {
+  return new Promise((resolve) => {
+    const child = spawn(ffmpeg, [
+      '-v', 'error', '-t', '600', '-i', file, '-vn', '-map', '0:a:0',
+      '-ac', '1', '-ar', String(HUM_RATE), '-f', 'f32le', '-',
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    const chunks = [];
+    child.stdout.on('data', (c) => chunks.push(c));
+    child.on('error', () => resolve(null));
+    child.on('close', (code) => {
+      if (code !== 0) return resolve(null);
+      const bytes = Buffer.concat(chunks);
+      const samples = new Float32Array(Math.floor(bytes.length / 4));
+      for (let i = 0; i < samples.length; i++) samples[i] = bytes.readFloatLE(i * 4);
+      resolve(detectHum(samples));
+    });
+  });
 }
 
 async function probeOne(ffprobe, file) {
@@ -534,7 +563,12 @@ async function probe(bins, job) {
   const deepFilter = typeof bins === 'string' ? null : bins.deepFilter;
 
   const m = await probeOne(ffprobe, job.video);
-  if (m.hasAudio && ffmpeg) m.channelFix = await probeChannelBalance(ffmpeg, job.video);
+  if (m.hasAudio && ffmpeg) {
+    m.channelFix = await probeChannelBalance(ffmpeg, job.video);
+    // Looked for whatever the job says, so a measurement kept by the window
+    // still answers after the setting is changed.
+    m.hum = await probeHum(ffmpeg, job.video);
+  }
 
   const music = musicFor(job);
   if (music && music.path) {

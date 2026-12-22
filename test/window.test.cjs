@@ -299,6 +299,29 @@ async function withSound(win, ffmpeg, seen) {
     if (landed.icon !== 'audio') problems.push('a sound file should show the audio icon in the file row, saw ' + landed.icon);
     if (!landed.voice || !landed.go) problems.push('after a file, the settings and an enabled main button should show');
 
+    // Mains hum: found in a file that has it and said above the button, and the
+    // setting in the Level tab reaches the job.
+    const humming = path.join(dir, 'hum.wav');
+    execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi',
+      '-i', 'aevalsrc=0.1*sin(2*PI*220*t)+0.03*sin(2*PI*50*t)+0.01*sin(2*PI*150*t):d=6', humming]);
+    main.allowMedia([humming]);
+    const humSeen = await win.webContents.executeJavaScript(`(async () => { ${seen}
+      await openVideo(${JSON.stringify(humming)});
+      const notes = () => document.getElementById('notes').textContent;
+      const found = { note: notes(), choice: job().hum };
+      const select = document.getElementById('hum');
+      select.value = 'off';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      const off = { note: notes(), choice: job().hum };
+      select.value = 'auto';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      await openVideo(${JSON.stringify(tone)});
+      return { found, off, clean: notes() };
+    })()`);
+    if (!/mains hum at 50 Hz/.test(humSeen.found.note) || humSeen.found.choice !== 'auto') problems.push('hum in a file is not said: ' + JSON.stringify(humSeen));
+    if (/hum/.test(humSeen.off.note) || humSeen.off.choice !== 'off') problems.push('Leave it does not reach the job: ' + JSON.stringify(humSeen));
+    if (/hum/.test(humSeen.clean)) problems.push('a clean file is said to have hum: ' + JSON.stringify(humSeen));
+
     // Hear a preview: shown for a file with sound, hidden for one without. It
     // makes ten seconds of a longer file and plays them, a changed setting makes
     // a new one, and pressing while one is being made cancels it and leaves no
@@ -1203,7 +1226,8 @@ async function withChoices(win, ffmpeg, seen) {
       const realPath = process.env.PATH;
       try {
         const peek = () => page(`return (await window.justsound.probe({ video: ${JSON.stringify(tone)}, voice: { enabled: true }, music: null, output: {} })).hasEnhancer;`);
-        process.env.PATH = bin;
+        // Ahead of the usual PATH: the kit's lookup asks `which`, which has to be found itself.
+        process.env.PATH = [bin, realPath].join(path.delimiter);
         const before = await peek();
         fs.writeFileSync(path.join(bin, binaries.ENHANCER), '#!/bin/sh\n', { mode: 0o755 });
         const after = await peek();

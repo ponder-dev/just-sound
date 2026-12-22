@@ -24,6 +24,10 @@ releases page once it is out. The pieces below all run from a checkout too.
   microphone on the left and leave the right as bleed. This measures both sides
   and copies the live one across only when one is more than 12dB below the
   other, which is a fault rather than a mix.
+- **Take out mains hum.** The low buzz at 50 or 60 Hz, and its harmonics, is
+  looked for and notched out when it is there; a clean recording is left alone.
+  `--hum 50`, `--hum 60` or `--hum off` on the command line, **Mains hum** in
+  the window.
 - **Set the loudness** to `I=-14 TP=-1.5 LRA=11`, which is what the video and
   music services normalise to anyway, so nothing gets turned down later.
 - **Put music under it**, ducked out of the way whenever somebody speaks, with a

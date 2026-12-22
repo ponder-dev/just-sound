@@ -62,6 +62,10 @@ LUFS).
   `--music-offset t` is how far into the music file to start (to begin at the
   chorus). `--fade-in` / `--fade-out` in seconds. The music ducks under speech
   by default; `--no-duck` stops that, and is rarely what anyone wants.
+- **Mains hum** (the low buzz at 50 or 60 Hz) is looked for and taken out on
+  its own, and `notes` says when it was. `--hum 50` or `--hum 60` takes it out
+  even if it wasn't found; `--hum off` leaves it. Don't add your own ffmpeg
+  notch filters.
 - **`--no-repair`** and **`--no-normalise`** switch those steps off.
 - **`-o path`** writes somewhere else, and its extension picks the format:
   `.mp4`, `.mov`, `.mkv` (picture copied) or `.m4a` (sound only). Or give

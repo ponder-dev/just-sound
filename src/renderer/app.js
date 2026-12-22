@@ -229,6 +229,7 @@ function job() {
     video: batch ? batch.items[0].path : videoPath,
     voice,
     repairChannels: $('repair').checked,
+    hum: $('hum').value,
     normalise: $('normalise').checked,
     // An object at all means a bed was asked for, so a job with the settings
     // filled in and no file chosen is reported as missing a file rather than
@@ -606,7 +607,7 @@ function redraw() {
   syncLossless();
 }
 
-const LOCKED = ['voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'normalise', 'music-on', 'volume', 'duck',
+const LOCKED = ['voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'hum', 'normalise', 'music-on', 'volume', 'duck',
   'start-at', 'fade-in', 'fade-out', 'format', 'remember-format', 'lossless', 'lossless-codec', 'pick-music', 'change-output', 'beside'];
 
 /** Hear it as it is is offered when there is something to hear. */
@@ -646,7 +647,7 @@ function dropDone() {
 
 // Everything that only changes how the job reads. One listener, because every
 // one of these ends in the same two calls.
-for (const id of ['voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'normalise',
+for (const id of ['voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'hum', 'normalise',
   'music-on', 'volume', 'duck', 'start-at', 'fade-in', 'fade-out']) {
   $(id).addEventListener('input', () => { dropDone(); redraw(); });
   $(id).addEventListener('change', () => { dropDone(); redraw(); });
@@ -1312,7 +1313,7 @@ redraw();
 /* --- across a language switch -------------------------------------------- */
 
 // Every control that makes up the job, by id: a checkbox's tick or a value.
-const KEPT_CONTROLS = ['lossless', 'lossless-codec', 'voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'normalise', 'music-on', 'volume', 'duck', 'start-at', 'fade-in', 'fade-out', 'remember-format', 'format'];
+const KEPT_CONTROLS = ['lossless', 'lossless-codec', 'voice-enabled', 'noise-enabled', ...SLIDERS, 'repair', 'hum', 'normalise', 'music-on', 'volume', 'duck', 'start-at', 'fade-in', 'fade-out', 'remember-format', 'format'];
 
 /*
  * Picking another language reloads the window, which would drop what is on

@@ -813,7 +813,7 @@ test('the engine loads as plain CommonJS, with no Electron in it', () => {
   // Anything driving this has to be able to load it from a plain node process,
   // so the dependency list is short enough to check by eye and worth pinning.
   assert.deepEqual(required.sort(),
-    ['./plan.js', 'node:child_process', 'node:fs', 'node:os', 'node:path']);
+    ['./hum.cjs', './plan.js', 'node:child_process', 'node:fs', 'node:os', 'node:path']);
 });
 
 test('the run writes beside itself and renames into place', () => {

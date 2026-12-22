@@ -78,6 +78,14 @@ const DEFAULT_VOICE = { noise: 80, clarity: 55, evenness: 55, warmth: 20 };
 const VOICE_SLIDERS = ['noise', 'clarity', 'evenness', 'warmth'];
 
 /*
+ * Mains hum: the steady buzz at 50 or 60 Hz, and its multiples, that a power
+ * supply or a cable leaves on a recording. 'auto' takes it out when it is
+ * found (hum.cjs looks), '50' and '60' take that one out whatever was found,
+ * and 'off' leaves the sound alone.
+ */
+const HUM_CHOICES = ['auto', '50', '60', 'off'];
+
+/*
  * The music bed, with nothing chosen yet.
  *
  * `offset` is how far into the music file to start reading, so a bed can begin
@@ -246,6 +254,7 @@ const DEFAULT_JOB = {
   video: null,
   voice: { enabled: true, enhance: false, ...DEFAULT_VOICE },
   repairChannels: true,
+  hum: 'auto',
   normalise: true,
   music: null,
   output: { dir: null, format: DEFAULT_FORMAT, path: null },
@@ -365,6 +374,31 @@ function noiseFilter(noise, modelPath) {
   const mix = slider(noise, DEFAULT_VOICE.noise);
   if (!(mix > 0) || !modelPath) return null;
   return `arnndn=m=${filterPath(modelPath)}:mix=${mix.toFixed(2)}`;
+}
+
+// ---------- mains hum ----------
+
+/** The job's hum setting, one of HUM_CHOICES, or null when it is none of them. */
+function humChoice(job) {
+  const value = (job || {}).hum;
+  if (value === undefined || value === null || value === '') return 'auto';
+  const text = String(value).toLowerCase();
+  return HUM_CHOICES.indexOf(text) >= 0 ? text : null;
+}
+
+/**
+ * The notches for this job: one narrow cut at the mains frequency and at each
+ * multiple, a little wider higher up, where the mains drifting moves a tone
+ * further. Null when nothing is to be taken out.
+ */
+function humFilter(job, measurements) {
+  const choice = humChoice(job);
+  const m = measurements || {};
+  if (!choice || choice === 'off' || m.hasAudio === false) return null;
+  const base = choice === 'auto' ? (m.hum && m.hum.found) : Number(choice);
+  if (!base) return null;
+  const list = (m.hum && m.hum.notches && m.hum.notches[base]) || [1, 2, 3, 4].map((k) => k * base);
+  return list.map((hz) => `bandreject=f=${Number(hz).toFixed(2)}:t=h:w=${Math.min(8, 2 + Math.round(hz / base))}:r=f64`).join(',');
 }
 
 // ---------- paths, and the promise attached to them ----------
@@ -624,6 +658,14 @@ function validate(job, measurements) {
     });
   }
 
+  // ---- mains hum ----
+  const hum = humChoice(j);
+  if (!hum) {
+    problems.push({ level: 'error', message: planWords.t('The hum setting has to be auto, 50, 60 or off.') });
+  } else if (hum === 'auto' && m.hasAudio !== false && m.hum && m.hum.found) {
+    problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: m.hum.found }) });
+  }
+
   // ---- the voice ----
   if (voice.enabled !== false) {
     for (const name of VOICE_SLIDERS) {
@@ -747,6 +789,9 @@ const soundPlan = {
   DEFAULT_OUTPUTS,
   SOUND_EXTENSIONS,
   LOSSLESS_CODECS,
+  HUM_CHOICES,
+  humChoice,
+  humFilter,
   isSoundFile,
   defaultFormatFor,
   losslessCodecFor,

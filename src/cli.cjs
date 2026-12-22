@@ -74,6 +74,8 @@ const OPTIONS = [
 
   { group: 'repair', flags: ['--no-repair'], name: 'no-repair', type: 'boolean',
     help: 'do not fix a recording that landed on one channel. Left on, a side is only copied across when one channel is more than 12dB below the other, which is a camera fault rather than a mix.' },
+  { group: 'repair', flags: ['--hum'], name: 'hum', metavar: 'auto|50|60|off', type: 'string', default: plan.DEFAULT_JOB.hum, values: plan.HUM_CHOICES,
+    help: 'mains hum, the low buzz from a power supply or a cable. auto, the default, looks for it at 50 and 60 Hz and takes it and its harmonics out when it is there, and leaves a clean recording alone. 50 or 60 takes that one out whatever was found. off leaves it.' },
   { group: 'repair', flags: ['--no-normalise', '--no-normalize'], name: 'no-normalise', type: 'boolean',
     help: `do not set the loudness. Left on it lands on ${engine.LOUDNORM.replace('loudnorm=', '')}, which is what the video and music services normalise to anyway.` },
 
@@ -190,6 +192,7 @@ function describe() {
         video: 'clip.mp4',
         voice: { enabled: true, enhance: false, ...plan.DEFAULT_VOICE },
         repairChannels: true,
+        hum: 'auto',
         normalise: true,
         music: { ...plan.DEFAULT_MUSIC, path: 'bed.mp3' },
         output: { dir: null, format: plan.DEFAULT_FORMAT, path: null },
@@ -291,7 +294,7 @@ function oneOf(what, value, allowed) {
 function parseArgs(argv) {
   const parsed = {
     video: null, files: [], beside: false, voice: {}, music: {}, wantsMusic: false, output: null,
-    format: null, repair: null, normalise: null, job: null, json: false,
+    format: null, repair: null, hum: null, normalise: null, job: null, json: false,
     dryRun: false, quiet: false, progress: false, lossless: false,
     losslessCodec: switches.LOSSLESS_CODEC, defaultOutput: switches.DEFAULT_OUTPUT,
   };
@@ -338,6 +341,7 @@ function parseArgs(argv) {
         break;
 
       case '--no-repair': parsed.repair = false; break;
+      case '--hum': parsed.hum = oneOf('--hum', value(), plan.HUM_CHOICES); break;
       // Both spellings, because refusing one of them would be a joke at the
       // expense of whoever typed it, and this is the one flag people will
       // reach for in a hurry.
@@ -416,6 +420,7 @@ function buildJob(parsed) {
   if (parsed.video) job.video = parsed.video;
   if (parsed.repair !== null) job.repairChannels = parsed.repair;
   if (parsed.normalise !== null) job.normalise = parsed.normalise;
+  if (parsed.hum !== null) job.hum = parsed.hum;
   if (parsed.format) job.output.format = parsed.format;
   if (parsed.output) job.output.path = parsed.output;
   job.formatGiven = parsed.format;
@@ -563,6 +568,11 @@ function dryRun(job, measurements, out, ffmpeg, enhancer, lossless, losslessCode
     ? `  Channels: the sound is only on the ${fix}, and that side is copied to both.`
     : `  Channels: nothing to repair${fix ? ', though a fault was found and repair is off' : ''}.`);
 
+  const hum = plan.humFilter(job, measurements);
+  lines.push(hum
+    ? `  Mains hum: taken out, ${hum}`
+    : plan.humChoice(job) === 'off' ? '  Mains hum: left as it is.' : '  Mains hum: none found.');
+
   lines.push(job.normalise !== false
     ? `  Loudness: ${engine.LOUDNORM}`
     : '  Loudness: left where it is.');
@@ -634,7 +644,7 @@ The job JSON is the same object the window uses:
   { "video": "clip.mp4",
     "voice": { "enabled": true, "enhance": false,
                "noise": 80, "clarity": 55, "evenness": 55, "warmth": 20 },
-    "repairChannels": true, "normalise": true,
+    "repairChannels": true, "hum": "auto", "normalise": true,
     "music": { "path": "bed.mp3", "offset": 0, "startAt": 0,
                "volume": 0.3, "fadeIn": 0, "fadeOut": 0, "duck": true },
     "output": { "dir": null, "format": "mp4", "path": null } }

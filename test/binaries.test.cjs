@@ -60,7 +60,13 @@ test('the command line runs the shared ffmpeg too', () => {
     head.writeUInt16LE(16, 34); head.write('data', 36); head.writeUInt32LE(data.length, 40);
     fs.writeFileSync(clip, Buffer.concat([head, data]));
     if (!where.find('ffprobe', { root: binaries.ROOT, allowPath: true })) return;
-    const fake = put(shared, 'ffmpeg');
+    // Windows runs only a real program, and this run asks the shared ffmpeg to
+    // read the clip: there the stand-in is a copy of the real one, under the
+    // shared folder's own name, so the path still says which copy ran.
+    const real = win ? where.find('ffmpeg', { root: binaries.ROOT, allowPath: true }) : null;
+    if (win && !real) return;
+    const fake = win ? path.join(shared, 'ffmpeg' + EXE) : put(shared, 'ffmpeg');
+    if (win) fs.copyFileSync(real, fake);
     const r = spawnSync(process.execPath, [path.join(binaries.ROOT, 'src', 'cli.cjs'), clip, '--dry-run', '--json'],
       { encoding: 'utf8', env: { ...process.env, JUST_SHARED_FFMPEG: shared } });
     // A script cannot be spawned as a program on Windows, only named.

@@ -11,7 +11,8 @@
  *
  * It writes dist/<Product>-part-<platform>.tar.gz (the name the platform's
  * installers carry: -mac, -linux-x86_64, -windows), holding:
- *   app.asar, app.asar.unpacked  the tool's code and its production modules,
+ *   app.asar, app.asar.unpacked  the tool's code and its production modules
+ *                                (or app/, for a tool built with asar off: Just JPEG's RAW worker),
  *                                exactly as the full app ships them
  *   models/, luts/, ...          its own data folders (extraResources)
  *   part.json                    name, version, platform, the Electron it was
@@ -55,7 +56,7 @@ function resourcesDir(platform, dist) {
   } else {
     tries.push(path.join(dist, 'win-unpacked', 'resources'));
   }
-  return tries.find((d) => fs.existsSync(path.join(d, 'app.asar'))) || null;
+  return tries.find((d) => fs.existsSync(path.join(d, 'app.asar')) || fs.existsSync(path.join(d, 'app', 'package.json'))) || null;
 }
 
 function walk(dir, base = dir, out = []) {
@@ -73,7 +74,7 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const product = String(pkg.productName || pkg.name).replace(/\s+/g, '');
   const res = resourcesDir(platform, dist);
-  if (!res) fail(`no packed app with an app.asar under ${dist} for ${platform}: build the installers first`);
+  if (!res) fail(`no packed app (app.asar, or app/ with asar off) under ${dist} for ${platform}: build the installers first`);
 
   const stage = path.join(dist, `part-${platform}`);
   fs.rmSync(stage, { recursive: true, force: true });
@@ -81,7 +82,14 @@ function make(platform, { dist = path.join(ROOT, 'dist') } = {}) {
   let needsFfmpeg = false;
   for (const name of fs.readdirSync(res).sort()) {
     const full = path.join(res, name);
-    if (name === 'ffmpeg') { needsFfmpeg = true; continue; }
+    if (name === 'ffmpeg') {
+      // The shared ffmpeg and ffprobe stay out; anything else a tool keeps in
+      // that folder (Just Sound's deep-filter) is its own and goes in.
+      needsFfmpeg = true;
+      const own = fs.readdirSync(full).filter((f) => !/^ff(mpeg|probe)([-.]|$)/.test(f));
+      for (const f of own) fs.cpSync(path.join(full, f), path.join(stage, 'ffmpeg', f), { recursive: true });
+      continue;
+    }
     if (SKIP.has(name) || name.endsWith('.lproj')) continue;
     const st = fs.statSync(full);
     // app.asar is the one file; every other part of a part is a folder.

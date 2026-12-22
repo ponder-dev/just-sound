@@ -47,9 +47,12 @@ main.registerHandlers();
 
 const ROOT = path.join(__dirname, '..');
 const RENDERER = path.join(ROOT, 'src', 'renderer');
-const shot = process.argv[2];
-// A second argument is a folder for a picture of every tab at both sizes.
-const shotsDir = process.argv[3];
+// After this file's name: a picture to write, then a folder for a picture of
+// every tab at both sizes. Switches such as --no-sandbox may come before the
+// file's name, so the arguments are found after it, never by a fixed place.
+const after = process.argv.slice(process.argv.findIndex((a) => /window\.test\.cjs$/.test(a)) + 1).filter((a) => !a.startsWith('-'));
+const shot = after[0];
+const shotsDir = after[1];
 const problems = [];
 
 /* === THE ONE PER-TOOL PART ===============================================

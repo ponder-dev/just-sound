@@ -32,9 +32,9 @@ const PAIR_OVER = 15;       // and dB over the gaps it has to be
 const ALONE = 7;            // dB the fundamental stands above the strongest thing beside it
 const ALONE_MULTIPLE = 6;   // and a multiple, which talking covers more often
 const SLICE = RATE / 4;     // a quarter second, for "there all the time"
-const STEADY = 0.57;
+const STEADY = 0.57;         // the quiet slices against the usual level
 const BLOCK = 8;            // slices: two seconds
-const MOST = 0.6;           // of the file, for the stretch with the tone in it         // the quiet slices against the usual level
+const MOST = 0.6;           // of the file, for the stretch with the tone in it
 
 // In place, radix 2.
 function fft(re, im) {
@@ -205,7 +205,6 @@ function detectHum(samples) {
       const strong = over >= need && quantile(alones, q) >= (k === 1 ? ALONE : ALONE_MULTIPLE)
         && quantile(levels, 0.5) >= AUDIBLE;
       tones.push({ k, over, strong, comb: paired > windows.length / 2 });
-      if (process.env.HUMDBG && k === 1) console.error(base, 'paired', paired, 'of', windows.length);
     }
 
     let weight = 0;

@@ -26,6 +26,8 @@ releases page once it is out. The pieces below all run from a checkout too.
   other, which is a fault rather than a mix.
 - **Take out mains hum.** The low buzz at 50 or 60 Hz, and its harmonics, is
   looked for and notched out when it is there; a clean recording is left alone.
+  A faint hum under loud sound, or a lone tone with no harmonics, can be missed:
+  name the frequency then.
   `--hum 50`, `--hum 60` or `--hum off` on the command line, **Mains hum** in
   the window.
 - **Set the loudness** to `I=-14 TP=-1.5 LRA=11`, which is what the video and

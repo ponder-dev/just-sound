@@ -75,7 +75,7 @@ const OPTIONS = [
   { group: 'repair', flags: ['--no-repair'], name: 'no-repair', type: 'boolean',
     help: 'do not fix a recording that landed on one channel. Left on, a side is only copied across when one channel is more than 12dB below the other, which is a camera fault rather than a mix.' },
   { group: 'repair', flags: ['--hum'], name: 'hum', metavar: 'auto|50|60|off', type: 'string', default: plan.DEFAULT_JOB.hum, values: plan.HUM_CHOICES,
-    help: 'mains hum, the low buzz from a power supply or a cable. auto, the default, looks for it at 50 and 60 Hz and takes it and its harmonics out when it is there, and leaves a clean recording alone. 50 or 60 takes that one out whatever was found. off leaves it.' },
+    help: 'mains hum, the low buzz from a power supply or a cable. auto, the default, looks for it at 50 and 60 Hz and takes it and its harmonics out when it is there, and leaves a clean recording alone. It asks for the tone and at least one harmonic, steady all through, so a kick or bass loop is not mistaken for it; a faint hum under loud sound, or one with no harmonics, can be missed. 50 or 60 takes that one out whatever was found. off leaves it.' },
   { group: 'repair', flags: ['--no-normalise', '--no-normalize'], name: 'no-normalise', type: 'boolean',
     help: `do not set the loudness. Left on it lands on ${engine.LOUDNORM.replace('loudnorm=', '')}, which is what the video and music services normalise to anyway.` },
 
@@ -569,9 +569,14 @@ function dryRun(job, measurements, out, ffmpeg, enhancer, lossless, losslessCode
     : `  Channels: nothing to repair${fix ? ', though a fault was found and repair is off' : ''}.`);
 
   const hum = plan.humFilter(job, measurements);
-  lines.push(hum
-    ? `  Mains hum: taken out, ${hum}`
-    : plan.humChoice(job) === 'off' ? '  Mains hum: left as it is.' : '  Mains hum: none found.');
+  // "None found" only when it was looked for.
+  const sides = measurements.hum && measurements.hum.sides;
+  if (hum) lines.push(`  Mains hum: taken out, ${hum}`);
+  else if (plan.humChoice(job) === 'off') lines.push('  Mains hum: left as it is.');
+  else if (measurements.hasAudio === false) lines.push('  Mains hum: no sound to look at.');
+  else if (!sides) lines.push('  Mains hum: could not be checked, so the sound is left as it is.');
+  else if (sides.every((s) => s.tooShort)) lines.push('  Mains hum: too short to tell, so the sound is left as it is.');
+  else lines.push('  Mains hum: none found.');
 
   lines.push(job.normalise !== false
     ? `  Loudness: ${engine.LOUDNORM}`

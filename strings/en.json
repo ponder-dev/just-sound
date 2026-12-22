@@ -25,7 +25,7 @@
   },
   "{name} could not be read as a video or sound file: {reason}": {
     "where": [
-      "src/engine.cjs:509",
+      "src/engine.cjs:517",
       "src/renderer/app.js:859"
     ],
     "context": [
@@ -35,7 +35,7 @@
   },
   "{name} could not be read as a video or sound file: it holds text, not a picture or sound.": {
     "where": [
-      "src/engine.cjs:520",
+      "src/engine.cjs:528",
       "src/renderer/app.js:861"
     ],
     "context": [
@@ -45,7 +45,7 @@
   },
   "{name} could not be read as a video or sound file.": {
     "where": [
-      "src/engine.cjs:510",
+      "src/engine.cjs:518",
       "src/renderer/app.js:860"
     ],
     "context": [
@@ -55,7 +55,7 @@
   },
   "{name} is a picture, not a video or sound file.": {
     "where": [
-      "src/engine.cjs:523"
+      "src/engine.cjs:531"
     ],
     "context": [
       "throw new Error(say().t('{name} is a picture, not a video or sound file.', { name: path.basename(file) }));"
@@ -63,7 +63,7 @@
   },
   "{name} is empty: it has no video or sound in it.": {
     "where": [
-      "src/engine.cjs:487"
+      "src/engine.cjs:495"
     ],
     "context": [
       "throw Object.assign(new Error(say().t('{name} is empty: it has no video or sound in it.', { name: path.basename(file) })), { empty: true });"
@@ -79,7 +79,7 @@
   },
   "{name} is named as a {ext} file but the job writes {written}. Pick one.": {
     "where": [
-      "src/plan.js:596"
+      "src/plan.js:619"
     ],
     "context": [
       "? planWords.t('{name} is named as a {ext} file but the job writes {written}. Pick one.', { name, ext, written: shape.ext })"
@@ -95,7 +95,7 @@
   },
   "{name}: name it with one of {extensions}, which decides what is written.": {
     "where": [
-      "src/plan.js:597"
+      "src/plan.js:620"
     ],
     "context": [
       ": planWords.t('{name}: name it with one of {extensions}, which decides what is written.', { name, extensions: Object.values(OUTPUT_FORMATS).map((f) => f.ext).join(', ') }),"
@@ -231,7 +231,7 @@
   },
   "Cleaning the voice up": {
     "where": [
-      "src/engine.cjs:690"
+      "src/engine.cjs:699"
     ],
     "context": [
       "onProgress: () => onProgress({ stage: say().t('Cleaning the voice up'), progress: 0.5 }),"
@@ -405,7 +405,7 @@
   },
   "it is not a video or sound file, or it is damaged or cut short": {
     "where": [
-      "src/engine.cjs:506"
+      "src/engine.cjs:514"
     ],
     "context": [
       "? say().t('it is not a video or sound file, or it is damaged or cut short')"
@@ -527,7 +527,7 @@
   },
   "No music file has been chosen.": {
     "where": [
-      "src/plan.js:688"
+      "src/plan.js:711"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('No music file has been chosen.') });"
@@ -583,7 +583,7 @@
   },
   "Reading the voice": {
     "where": [
-      "src/engine.cjs:682"
+      "src/engine.cjs:691"
     ],
     "context": [
       "onProgress: (v) => onProgress({ stage: say().t('Reading the voice'), progress: v }),"
@@ -689,7 +689,7 @@
   },
   "Something else wrote to {name} while this was running, so it was left alone. Your file is at {path}": {
     "where": [
-      "src/engine.cjs:816"
+      "src/engine.cjs:825"
     ],
     "context": [
       "new Error(say().t('Something else wrote to {name} while this was running, so it was left alone. Your file is at {path}', { name: path.basename(out), path: tmp })),"
@@ -823,7 +823,7 @@
   },
   "That step exited with {code}": {
     "where": [
-      "src/engine.cjs:647"
+      "src/engine.cjs:656"
     ],
     "context": [
       "return reject(Object.assign(new Error(why || say().t('That step exited with {code}', { code })), { code, stderr }));"
@@ -831,7 +831,7 @@
   },
   "The {name} setting is {value}, outside the 0 to 100 these run on, so it will be pulled back to the nearest end.": {
     "where": [
-      "src/plan.js:679"
+      "src/plan.js:702"
     ],
     "context": [
       "message: planWords.t('The {name} setting is {value}, outside the 0 to 100 these run on, so it will be pulled back to the nearest end.', { name, value }),"
@@ -839,7 +839,7 @@
   },
   "The extra cleanup finished without producing a file": {
     "where": [
-      "src/engine.cjs:694"
+      "src/engine.cjs:703"
     ],
     "context": [
       "if (!fs.existsSync(cleaned)) throw new Error(say().t('The extra cleanup finished without producing a file'));"
@@ -855,7 +855,7 @@
   },
   "The hum setting has to be auto, 50, 60 or off.": {
     "where": [
-      "src/plan.js:664"
+      "src/plan.js:687"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('The hum setting has to be auto, 50, 60 or off.') });"
@@ -871,7 +871,7 @@
   },
   "The music fades add up to {fades}s but it only plays for {plays}s, so they will run into each other.": {
     "where": [
-      "src/plan.js:732"
+      "src/plan.js:755"
     ],
     "context": [
       "message: planWords.t('The music fades add up to {fades}s but it only plays for {plays}s, so they will run into each other.', { fades: fades.toFixed(1), plays: bed.toFixed(1) }),"
@@ -879,7 +879,7 @@
   },
   "The music file has no sound in it, so there is nothing to put under the video. Choose a sound file.": {
     "where": [
-      "src/plan.js:706"
+      "src/plan.js:729"
     ],
     "context": [
       "message: planWords.t('The music file has no sound in it, so there is nothing to put under the video. Choose a sound file.'),"
@@ -887,7 +887,7 @@
   },
   "The music is set to come in at {start}s, after the video has already finished, so it will not be heard.": {
     "where": [
-      "src/plan.js:724"
+      "src/plan.js:747"
     ],
     "context": [
       "message: planWords.t('The music is set to come in at {start}s, after the video has already finished, so it will not be heard.', { start: startAt.toFixed(1) }),"
@@ -895,7 +895,7 @@
   },
   "The music is set to duck under the speech, but there is no speech in this video for it to duck under.": {
     "where": [
-      "src/plan.js:746"
+      "src/plan.js:769"
     ],
     "context": [
       "message: planWords.t('The music is set to duck under the speech, but there is no speech in this video for it to duck under.'),"
@@ -903,7 +903,7 @@
   },
   "The music is set to start {offset}s in, but that file is only {length}s long, so there would be nothing to play.": {
     "where": [
-      "src/plan.js:715"
+      "src/plan.js:738"
     ],
     "context": [
       "message: planWords.t('The music is set to start {offset}s in, but that file is only {length}s long, so there would be nothing to play.', { offset: offset.toFixed(1), length: musicDur.toFixed(1) }),"
@@ -911,7 +911,7 @@
   },
   "The music level is {volume}, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.": {
     "where": [
-      "src/plan.js:697"
+      "src/plan.js:720"
     ],
     "context": [
       "message: planWords.t('The music level is {volume}, outside the 0 to 1 it runs on, so it will be pulled back to the nearest end.', { volume }),"
@@ -919,7 +919,7 @@
   },
   "The music level is not a number.": {
     "where": [
-      "src/plan.js:693"
+      "src/plan.js:716"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('The music level is not a number.') });"
@@ -927,7 +927,7 @@
   },
   "The music runs out before the video does, so the last part will be silent under the speech.": {
     "where": [
-      "src/plan.js:738"
+      "src/plan.js:761"
     ],
     "context": [
       "message: planWords.t('The music runs out before the video does, so the last part will be silent under the speech.'),"
@@ -935,7 +935,7 @@
   },
   "The picture in this file is {codec}, which {format} cannot hold, and the picture is copied rather than re-encoded. Write MKV instead, or M4A for the sound alone.": {
     "where": [
-      "src/plan.js:760"
+      "src/plan.js:783"
     ],
     "context": [
       "message: planWords.t('The picture in this file is {codec}, which {format} cannot hold, and the picture is copied rather than re-encoded. Write MKV instead, or M4A for the sound alone.', { codec: String(m.videoCodec).toUp"
@@ -975,7 +975,7 @@
   },
   "The room noise engine did not run, so the built-in filter took the noise out instead": {
     "where": [
-      "src/engine.cjs:775"
+      "src/engine.cjs:784"
     ],
     "context": [
       "fallback = say().t('The room noise engine did not run, so the built-in filter took the noise out instead');"
@@ -999,7 +999,7 @@
   },
   "The sound is only on the left channel, so that side is copied to both.": {
     "where": [
-      "src/plan.js:656"
+      "src/plan.js:679"
     ],
     "context": [
       "? planWords.t('The sound is only on the left channel, so that side is copied to both.')"
@@ -1015,7 +1015,7 @@
   },
   "The sound is only on the right channel, so that side is copied to both.": {
     "where": [
-      "src/plan.js:657"
+      "src/plan.js:680"
     ],
     "context": [
       ": planWords.t('The sound is only on the right channel, so that side is copied to both.'),"
@@ -1073,10 +1073,10 @@
   },
   "There is mains hum at {hz} Hz, so it is taken out.": {
     "where": [
-      "src/plan.js:666"
+      "src/plan.js:689"
     ],
     "context": [
-      "problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: m.hum.found }) });"
+      "problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: humFound(j, m) }) });"
     ]
   },
   "There is no picture in this file, so what is written is the sound on its own, in {format}. Choose M4A for a file most players treat as sound.": {
@@ -1089,7 +1089,7 @@
   },
   "There is no picture or sound in this file, so it is not a video or sound file Just Sound can work on.": {
     "where": [
-      "src/plan.js:641"
+      "src/plan.js:664"
     ],
     "context": [
       "message: planWords.t('There is no picture or sound in this file, so it is not a video or sound file Just Sound can work on.'),"
@@ -1113,7 +1113,7 @@
   },
   "There is no sound in this video, so there is nothing to work on. Add a music bed if you want one under it.": {
     "where": [
-      "src/plan.js:646"
+      "src/plan.js:669"
     ],
     "context": [
       "message: planWords.t('There is no sound in this video, so there is nothing to work on. Add a music bed if you want one under it.'),"
@@ -1145,7 +1145,7 @@
   },
   "There is no video to work on yet.": {
     "where": [
-      "src/plan.js:631"
+      "src/plan.js:654"
     ],
     "context": [
       "problems.push({ level: 'error', message: planWords.t('There is no video to work on yet.') });"
@@ -1235,7 +1235,7 @@
   },
   "Working on the sound": {
     "where": [
-      "src/engine.cjs:796"
+      "src/engine.cjs:805"
     ],
     "context": [
       "onProgress: (v) => onProgress({ stage: say().t('Working on the sound'), progress: v }),"

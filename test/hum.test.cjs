@@ -177,6 +177,39 @@ test('a kick loop or a bass loop is not taken for hum', { skip: NO_FFMPEG }, asy
   }
 });
 
+test('a bass note repeated in sixteenths is not taken for hum', { skip: NO_FFMPEG }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js sixteenths '));
+  try {
+    // Sixteenths at 128 and 125 beats a minute put the lines 8.5 and 8.3 Hz
+    // apart: 59.73 and 119.47 among them, or exactly 50 and 100.
+    const note = (hz, bpm, decay) => {
+      const m = `mod(t,${60 / bpm / 4})`;
+      return `0.2*(sin(2*PI*${hz}*${m})+0.5*sin(2*PI*${2 * hz}*${m})+0.3*sin(2*PI*${3 * hz}*${m}))*exp(-${decay}*${m})`;
+    };
+    for (const [name, expression] of Object.entries({
+      b1At128: note(61.74, 128, 8), a1At128: note(55, 128, 4), g1At125: note(49, 125, 8), g1At125Long: note(49, 125, 3), fiftyAt150: note(50, 150, 3),
+    })) {
+      const m = await probe(made(path.join(dir, `${name}.wav`), expression, 20));
+      assert.equal(plan.humFound({}, m), null, name);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('hum is found when the recording opens or closes without it', () => {
+  // Talk with its pauses: the 12 seconds of the other clips, over and over.
+  const talk = voice(12, RATE);
+  const clip = (seconds, from, to) => Float32Array.from({ length: seconds * RATE }, (_, i) => talk[i % talk.length]).map((x, i) => {
+    const t = i / RATE;
+    if (t < from || t >= to) return x;
+    return x + 0.01 * Math.sin(2 * Math.PI * 50 * t) + 0.01 * Math.sin(2 * Math.PI * 150 * t);
+  });
+  assert.equal(detectHum(clip(60, 9, 60)).found, 50, 'a 9 second intro without it');
+  assert.equal(detectHum(clip(60, 0, 51)).found, 50, 'a 9 second end without it');
+  assert.equal(detectHum(clip(60, 30, 60)).found, null, 'only half of the file');
+});
+
 test('only hum on the sound that is kept is taken out, on either side, in phase or not', { skip: NO_FFMPEG }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js sides '));
   try {

@@ -15,7 +15,8 @@
  *   each stands well above the lines right beside it, not only above the
  *   gaps: a sound repeating every beat is a comb of lines a beat rate apart;
  *   the fundamental is there all the time, in every short slice too: a kick
- *   dies away between beats and hum does not.
+ *   dies away between beats and hum does not. (All the time over most of the
+ *   file: an intro without the hum does not hide it.)
  */
 
 const RATE = 4000;          // enough for the eighth harmonic of 60 Hz
@@ -25,10 +26,15 @@ const HARMONICS = 8;
 const ALWAYS = 4;           // the fundamental and these first multiples are notched
 const STANDS_OUT = 15;      // dB above the surroundings
 const AUDIBLE = -70;        // dBFS; quieter than this is left alone
-const ALONE = 8;            // dB the fundamental stands above the strongest thing beside it
+const BESIDE = 13;          // Hz either side of the fundamental looked at for a repeat's lines
+const PAIR_BELOW = 32;      // dB under the fundamental a repeat's pair of lines may be
+const PAIR_OVER = 15;       // and dB over the gaps it has to be
+const ALONE = 7;            // dB the fundamental stands above the strongest thing beside it
 const ALONE_MULTIPLE = 6;   // and a multiple, which talking covers more often
 const SLICE = RATE / 4;     // a quarter second, for "there all the time"
-const STEADY = 0.57;         // the quiet slices against the usual level
+const STEADY = 0.57;
+const BLOCK = 8;            // slices: two seconds
+const MOST = 0.6;           // of the file, for the stretch with the tone in it         // the quiet slices against the usual level
 
 // In place, radix 2.
 function fft(re, im) {
@@ -81,8 +87,9 @@ const bin = (hz) => Math.round(hz * SIZE / RATE);
 // The strongest bin within half a hertz (a little more higher up, where the
 // mains drifting counts for more). over: how far it stands above the median of
 // the bins from 2.5 to 10 Hz away. alone: how far above the strongest bin from
-// 0.75 to 5 Hz either side, where a beat's other lines are.
-function measureAt(power, hz) {
+// 0.75 Hz out to span either side, where a repeating sound's other lines are:
+// sixteenths at 180 beats a minute put them 12 Hz apart.
+function measureAt(power, hz, span) {
   const reach = 0.5 + 0.05 * hz / 50;
   let peak = bin(hz - reach);
   for (let i = peak; i <= bin(hz + reach); i++) if (power[i] > power[peak]) peak = i;
@@ -93,16 +100,24 @@ function measureAt(power, hz) {
   around.sort((a, b) => a - b);
   const floor = around[around.length >> 1] || 1e-20;
   let beside = 0;
-  for (let i = peak - bin(5); i <= peak + bin(5); i++) {
+  for (let i = Math.max(0, peak - bin(span)); i <= peak + bin(span); i++) {
     if (Math.abs(i - peak) >= bin(0.75) && power[i] > beside) beside = power[i];
   }
+  // The same repeat also shows as a pair of lines, one each side at the same
+  // distance, even when they are weak: both well above the gaps.
+  let pair = 0;
+  const near = (i) => Math.max(power[i - 1] || 0, power[i] || 0, power[i + 1] || 0);
+  for (let off = bin(1.5); off <= bin(span) && off < peak; off++) pair = Math.max(pair, Math.min(near(peak - off), near(peak + off)));
   const db = (other) => 10 * Math.log10((power[peak] + 1e-20) / (other + 1e-20));
-  return { peak, value: power[peak], over: db(floor), alone: db(beside) };
+  const paired = db(pair) <= PAIR_BELOW && 10 * Math.log10((pair + 1e-20) / floor) >= PAIR_OVER;
+  return { peak, value: power[peak], over: db(floor), alone: db(beside), paired };
 }
 
-// Is a tone at this frequency there all the time? Its level in each slice,
-// with the quietest tenth compared with the upper quarter. Digital silence says
-// nothing.
+// Is a tone at this frequency there all the time it is there? Its level in each
+// slice, with the quietest tenth compared with the upper quarter. A recording
+// may open or close without the hum (an intro, an end card), so the stretch
+// judged runs from the first two seconds that hold the tone to the last, and
+// has to be most of the file. Digital silence says nothing.
 function steady(samples, hz) {
   const levels = [];
   const step = 2 * Math.PI * hz / RATE;
@@ -119,7 +134,18 @@ function steady(samples, hz) {
     }
     if (energy / SLICE >= 1e-9) levels.push(Math.hypot(re, im));
   }
-  return levels.length > 0 && quantile(levels, 0.1) >= STEADY * quantile(levels, 0.75);
+  if (!levels.length) return false;
+  const least = STEADY * quantile(levels, 0.75);
+  const block = Math.min(BLOCK, levels.length);
+  let first = -1;
+  let end = 0;
+  for (let i = 0; i + block <= levels.length; i++) {
+    if (quantile(levels.slice(i, i + block), 0.25) < least) continue;
+    if (first < 0) first = i;
+    end = i + block;
+  }
+  if (first < 0 || end - first < MOST * levels.length) return false;
+  return quantile(levels.slice(first, end), 0.1) >= least;
 }
 
 // Where a peak really is, between bins.
@@ -163,10 +189,12 @@ function detectHum(samples) {
       const overs = [];
       const alones = [];
       const levels = [];
+      let paired = 0;
       for (const w of windows) {
-        const m = measureAt(w.power, base * k);
+        const m = measureAt(w.power, base * k, k === 1 ? BESIDE : 5);
         overs.push(m.over);
         alones.push(m.alone);
+        if (m.paired) paired++;
         levels.push(20 * Math.log10(2 * Math.sqrt(m.value) / w.sum + 1e-12));
       }
       // The fundamental stands out in at least six windows of ten. A multiple
@@ -176,21 +204,22 @@ function detectHum(samples) {
       const over = quantile(overs, q);
       const strong = over >= need && quantile(alones, q) >= (k === 1 ? ALONE : ALONE_MULTIPLE)
         && quantile(levels, 0.5) >= AUDIBLE;
-      tones.push({ k, over, strong });
+      tones.push({ k, over, strong, comb: paired > windows.length / 2 });
+      if (process.env.HUMDBG && k === 1) console.error(base, 'paired', paired, 'of', windows.length);
     }
 
     let weight = 0;
     let sum = 0;
     for (const t of tones) {
       if (!t.strong) continue;
-      const hz = refine(average, measureAt(average, base * t.k).peak);
+      const hz = refine(average, measureAt(average, base * t.k, 5).peak);
       sum += hz / t.k * t.over;
       weight += t.over;
     }
     const f0 = weight ? Math.max(base - 0.5, Math.min(base + 0.5, sum / weight)) : base;
     out.notches[base] = tones.filter((t) => t.k <= ALWAYS || t.strong).map((t) => round(f0 * t.k));
     const [first, ...rest] = tones;
-    const present = first.strong && rest.some((t) => t.k <= 5 && t.strong) && steady(samples, f0);
+    const present = first.strong && !first.comb && rest.some((t) => t.k <= 5 && t.strong) && steady(samples, f0);
     if (present && weight > out.score) { out.score = weight; out.found = base; }
   }
   return out;

@@ -23,7 +23,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs && node test/picture.test.cjs",
+    "test": "node test/fetch-cache.test.cjs && node test/plan.test.cjs && node test/engine.test.cjs && node test/safety.test.cjs && node test/cli.test.cjs && node test/contract.test.cjs && node test/switches.test.cjs && node test/skill.test.cjs && node test/binaries.test.cjs && node test/picture.test.cjs && node test/workflow.test.cjs",
     "test:window": "node scripts/electron.cjs test/window.test.cjs",
     "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
     "fetch-deepfilter": "node scripts/fetch-deepfilter.mjs",

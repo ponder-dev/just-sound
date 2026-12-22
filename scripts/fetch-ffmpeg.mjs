@@ -4,6 +4,8 @@
  *
  *   node scripts/fetch-ffmpeg.mjs             this machine's platform and arch
  *   node scripts/fetch-ffmpeg.mjs --all       every build a release needs
+ *   node scripts/fetch-ffmpeg.mjs --mac       what one release platform packs:
+ *                                             --mac (both arches), --linux, --win
  *   node scripts/fetch-ffmpeg.mjs --verify    check what is already there, fetch nothing
  *
  * The binaries are 40 to 150MB each, they are not ours to redistribute through
@@ -69,9 +71,16 @@ const LINUX = {
 };
 
 const verifyOnly = process.argv.includes('--verify');
+// What each release platform packs, so a build machine fetches its own and no more.
+const PACKS = {
+  '--mac': [['darwin', 'x64'], ['darwin', 'arm64']],
+  '--linux': [['linux', 'x64']],
+  '--win': [['win32', 'x64']],
+};
+const picked = Object.keys(PACKS).filter((f) => process.argv.includes(f)).flatMap((f) => PACKS[f]);
 const wanted = process.argv.includes('--all')
-  ? [['darwin', 'x64'], ['darwin', 'arm64'], ['win32', 'x64'], ['linux', 'x64']]
-  : [[process.platform, process.arch]];
+  ? Object.values(PACKS).flat()
+  : picked.length ? picked : [[process.platform, process.arch]];
 
 fs.mkdirSync(vendor, { recursive: true });
 

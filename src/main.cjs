@@ -39,6 +39,7 @@ const engine = require('./engine.cjs');
 const plan = require('./plan.js');
 const switches = require('./switches.js');
 const binaries = require('./binaries.cjs');
+const where = require('./kit/binaries.cjs');
 const pictures = require('./picture.cjs');
 const { scan, places, VIDEO, AUDIO } = require('./scan.cjs');
 
@@ -120,18 +121,14 @@ function withExtension(file, format) {
 
 /* --- the binaries ------------------------------------------------------ */
 
-function vendorDir() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, 'ffmpeg')
-    : path.join(__dirname, '..', 'vendor', 'ffmpeg');
-}
-
 // The app must never fall back to a system ffmpeg: someone who downloaded a
 // finished app should not discover it needs a video encoder installing. The
-// command line is the opposite and does fall back, which is why the two share
-// a resolver with a flag rather than each having their own.
+// command line is the opposite and does fall back (allowPath).
 function binary(name) {
-  return binaries.resolve(name, [vendorDir()], false);
+  return where.binary(name, {
+    root: binaries.ROOT,
+    missing: () => words.t("Just Sound's own copy of {name} is missing, so it cannot work on anything. Installing Just Sound again from ponderdev.com puts it back.", { name }),
+  });
 }
 
 /*
@@ -144,7 +141,7 @@ function binary(name) {
  */
 function enhancerPath() {
   if (enhancerInstead !== null) return enhancerInstead;
-  return binaries.resolveOptional(binaries.ENHANCER, [vendorDir()]);
+  return binaries.enhancer();
 }
 
 // Set only by the window test, which requires this file and so can call it: a
@@ -153,16 +150,8 @@ function enhancerPath() {
 let enhancerInstead = null;
 function useEnhancerInstead(file) { enhancerInstead = file || null; }
 
-/* The room noise model the built-in filter reads, carried with the app. */
-function noiseModelPath() {
-  const dir = app.isPackaged
-    ? path.join(process.resourcesPath, 'models')
-    : path.join(__dirname, '..', 'models');
-  return binaries.noiseModel([dir]);
-}
-
 function bins() {
-  return { ffmpeg: binary('ffmpeg'), ffprobe: binary('ffprobe'), deepFilter: enhancerPath(), noiseModel: noiseModelPath() };
+  return { ffmpeg: binary('ffmpeg'), ffprobe: binary('ffprobe'), deepFilter: enhancerPath(), noiseModel: binaries.noiseModel() };
 }
 
 /** Every file a job reads, checked against what was actually chosen. */

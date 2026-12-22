@@ -13,11 +13,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const binaries = require('../src/binaries.cjs');
+const where = require('../src/kit/binaries.cjs');
 const pictures = require('../src/picture.cjs');
 
 let FFMPEG = null;
-try { FFMPEG = binaries.resolve('ffmpeg', [path.join(__dirname, '..', 'vendor', 'ffmpeg')]); } catch (e) { FFMPEG = null; }
+FFMPEG = where.find('ffmpeg', { root: path.join(__dirname, '..'), allowPath: true });
 const NO_FFMPEG = !FFMPEG && 'no ffmpeg';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justsound-picture-'));

@@ -22,16 +22,9 @@ const path = require('node:path');
 const plan = require('./plan.js');
 const engine = require('./engine.cjs');
 const binaries = require('./binaries.cjs');
+const where = require('./kit/binaries.cjs');
 const { scan, places } = require('./scan.cjs');
 
-// Inside a packaged app the extras sit in the app's resources folder (as
-// extraResources put them), not in vendor/. Run that way, by the tool belt or
-// anyone, process.resourcesPath says where; under plain node it is undefined
-// and only vendor/ is looked in.
-const packaged = (name) => (process.resourcesPath ? [path.join(process.resourcesPath, name)] : []);
-const VENDOR = [...packaged('ffmpeg'), path.join(__dirname, '..', 'vendor', 'ffmpeg')];
-const MODELS = [...packaged('models'), path.join(__dirname, '..', 'models')];
-const NOISE_MODEL = () => binaries.noiseModel(MODELS);
 const VERSION = require('../package.json').version;
 // The kit it is built with, the one kit.lock names (the folder intake is the kit's).
 const KIT = require('./kit/scan.cjs').VERSION;
@@ -44,6 +37,8 @@ const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32'
 // The lists a person picks from. They are keyed objects in plan.js so the app
 // can show a label with each, and the names are all this needs.
 const FORMATS = Object.keys(plan.OUTPUT_FORMATS);
+// The command line may use the ffmpeg on PATH: the npm package carries none.
+const tool = (name) => where.binary(name, { root: binaries.ROOT, allowPath: true });
 const switches = require('./switches.js');
 
 // What the window's Open dialog offers, so the two agree about what goes in.
@@ -592,7 +587,7 @@ function dryRun(job, measurements, out, ffmpeg, enhancer, lossless, losslessCode
    * a wav into a temporary folder whose name does not exist yet, so there is
    * no honest single line to print. Said out loud rather than papered over.
    */
-  const built = engine.buildProcess(job, measurements, { enhancedAudio: null, noiseModel: enhancer ? null : NOISE_MODEL(), lossless, losslessCodec });
+  const built = engine.buildProcess(job, measurements, { enhancedAudio: null, noiseModel: enhancer ? null : binaries.noiseModel(), lossless, losslessCodec });
   lines.push('', 'Command', `  ${[ffmpeg, ...built.args, out].map(shellQuote).join(' ')}`);
   lines.push('', 'The real run writes to a temporary file beside that and renames it when it',
     'finishes, so a run that is interrupted leaves nothing behind. When',
@@ -739,12 +734,12 @@ async function soundMany(parsed, job) {
   let ffprobe;
   let ffmpeg;
   try {
-    ffprobe = binaries.resolve('ffprobe', VENDOR);
-    ffmpeg = binaries.resolve('ffmpeg', VENDOR);
+    ffprobe = tool('ffprobe');
+    ffmpeg = tool('ffmpeg');
   } catch (err) {
     throw Object.assign(err, { code: 'no-ffmpeg' });
   }
-  const deepFilter = binaries.resolveOptional(binaries.ENHANCER, VENDOR);
+  const deepFilter = binaries.enhancer();
 
   const say = (line) => { if (!report.on && !parsed.quiet) process.stderr.write(line + '\n'); };
   const total = found.files.length + found.missing.length;
@@ -788,7 +783,7 @@ async function soundMany(parsed, job) {
       // As for one file: with the extra program installed and room noise asked
       // for, the real run reads a cleaned file and the built-in model is not used.
       const usesDeepFilter = engine.hasEnhancer(deepFilter) && plan.wantsNoiseCleanup(j.voice);
-      const built = engine.buildProcess(j, measurements, { enhancedAudio: null, noiseModel: usesDeepFilter ? null : NOISE_MODEL(), lossless: parsed.lossless, losslessCodec: parsed.losslessCodec });
+      const built = engine.buildProcess(j, measurements, { enhancedAudio: null, noiseModel: usesDeepFilter ? null : binaries.noiseModel(), lossless: parsed.lossless, losslessCodec: parsed.losslessCodec });
       report.result({
         ok: true, dryRun: true, input: f.path, output: out, path: out, format: j.output.format, lossless: parsed.lossless,
         enhancer: deepFilter && plan.wantsNoiseCleanup(j.voice) ? deepFilter : null,
@@ -813,7 +808,7 @@ async function soundMany(parsed, job) {
     try {
       if (where.dir) fs.mkdirSync(where.dir, { recursive: true });
       if (where.folder) emptyIfStopped = [where.dir, where.folder];
-      const result = await engine.process({ ffmpeg, ffprobe, deepFilter, noiseModel: NOISE_MODEL() }, j, measurements, { out, ctl, lossless: parsed.lossless, losslessCodec: parsed.losslessCodec }, onProgress);
+      const result = await engine.process({ ffmpeg, ffprobe, deepFilter, noiseModel: binaries.noiseModel() }, j, measurements, { out, ctl, lossless: parsed.lossless, losslessCodec: parsed.losslessCodec }, onProgress);
       if (result.fallback) { notes.push(result.fallback); say(`${tag}: ${result.fallback}`); }
       emptyIfStopped = null;
       if (where.folder) folders.add(where.folder);
@@ -880,14 +875,14 @@ async function main(argv) {
   let ffprobe;
   let ffmpeg;
   try {
-    ffprobe = binaries.resolve('ffprobe', VENDOR);
-    ffmpeg = binaries.resolve('ffmpeg', VENDOR);
+    ffprobe = tool('ffprobe');
+    ffmpeg = tool('ffmpeg');
   } catch (err) {
     throw Object.assign(err, { code: 'no-ffmpeg' });
   }
   // Optional, and null is a fine answer. Nothing below treats its absence as
   // a failure, which is the whole of what makes it optional.
-  const deepFilter = binaries.resolveOptional(binaries.ENHANCER, VENDOR);
+  const deepFilter = binaries.enhancer();
 
   let measurements;
   try {
@@ -910,7 +905,7 @@ async function main(argv) {
   }
 
   const input = path.resolve(job.video);
-  const buildOpts = { enhancedAudio: null, noiseModel: NOISE_MODEL(), lossless: parsed.lossless, losslessCodec: parsed.losslessCodec };
+  const buildOpts = { enhancedAudio: null, noiseModel: binaries.noiseModel(), lossless: parsed.lossless, losslessCodec: parsed.losslessCodec };
 
   if (parsed.dryRun) {
     if (report.on) {
@@ -945,7 +940,7 @@ async function main(argv) {
   };
 
   const result = await engine.process(
-    { ffmpeg, ffprobe, deepFilter, noiseModel: NOISE_MODEL() }, job, measurements, { out, ctl, lossless: parsed.lossless, losslessCodec: parsed.losslessCodec }, onProgress);
+    { ffmpeg, ffprobe, deepFilter, noiseModel: binaries.noiseModel() }, job, measurements, { out, ctl, lossless: parsed.lossless, losslessCodec: parsed.losslessCodec }, onProgress);
 
   if (shown) process.stderr.write('\r\x1b[K');
   if (result.fallback) {

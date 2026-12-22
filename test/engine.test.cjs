@@ -478,8 +478,8 @@ test('the shipped model is the one the notices name', () => {
 // off so it does not lift what is left back up. Skips without the program.
 const { execFileSync, spawnSync } = require('node:child_process');
 const binaries = require('../src/binaries.cjs');
-let FFMPEG = null;
-try { FFMPEG = binaries.resolve('ffmpeg', [path.join(__dirname, '..', 'vendor', 'ffmpeg')], false); } catch { FFMPEG = null; }
+const where = require('../src/kit/binaries.cjs');
+const FFMPEG = where.find('ffmpeg', { root: binaries.ROOT });
 
 test('room noise really drops by at least 8 dB in the real bundled ffmpeg, through the escaped model path', {
   skip: !FFMPEG || !fs.existsSync(MODEL),
@@ -515,7 +515,7 @@ test('room noise really drops by at least 8 dB in the real bundled ffmpeg, throu
  * (deep-filter in vendor/ffmpeg), and through a deep-filter that cannot run, which
  * must fall back to the built-in filter and say so rather than fail the file.
  */
-const DEEP_FILTER = binaries.resolveOptional(binaries.ENHANCER, [path.join(__dirname, '..', 'vendor', 'ffmpeg')]);
+const DEEP_FILTER = binaries.enhancer();
 
 async function noiseRun(deepFilter) {
   const os = require('node:os');
@@ -601,9 +601,7 @@ async function previewClip(seconds) {
   return { dir, j, m };
 }
 
-const FFPROBE = (() => {
-  try { return binaries.resolve('ffprobe', [path.join(__dirname, '..', 'vendor', 'ffmpeg')], false); } catch { return null; }
-})();
+const FFPROBE = where.find('ffprobe', { root: binaries.ROOT });
 
 test('limitSec 10 on a 30 second clip writes about 10 seconds, with room noise taken out by deep-filter', {
   skip: (!FFMPEG && 'no ffmpeg') || (!FFPROBE && 'no ffprobe') || (!DEEP_FILTER && 'no deep-filter'),

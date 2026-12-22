@@ -19,12 +19,12 @@ const os = require('node:os');
 const path = require('node:path');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
-const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const where = require('../src/kit/binaries.cjs');
+const FIND = { root: path.join(__dirname, '..'), allowPath: true };
 let FFMPEG;
 let FFPROBE;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); } catch (e) { FFMPEG = null; }
-try { FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (e) { FFPROBE = null; }
+FFMPEG = where.find('ffmpeg', FIND);
+FFPROBE = where.find('ffprobe', FIND);
 const NO_FFMPEG = !(FFMPEG && FFPROBE) && 'no ffmpeg';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justsound-contract-'));

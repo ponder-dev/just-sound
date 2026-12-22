@@ -1,6 +1,6 @@
 /*
  * Puts deep-filter, DeepFilterNet's command line program, into vendor/ffmpeg
- * beside ffmpeg, where the packaged app carries it and src/binaries.cjs finds it.
+ * beside ffmpeg, where the packaged app carries it and src/binaries.cjs asks the kit lookup for it.
  *
  *   node scripts/fetch-deepfilter.mjs           what this machine's build packs
  *   node scripts/fetch-deepfilter.mjs --all     every build a release needs

@@ -19,14 +19,14 @@ const path = require('node:path');
 const plan = require('../src/plan.js');
 const engine = require('../src/engine.cjs');
 const switches = require('../src/switches.js');
-const binaries = require('../src/binaries.cjs');
+const where = require('../src/kit/binaries.cjs');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const FIND = { root: path.join(__dirname, '..'), allowPath: true };
 let FFMPEG;
 let FFPROBE;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); } catch (e) { FFMPEG = null; }
-try { FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (e) { FFPROBE = null; }
+try { FFMPEG = where.find('ffmpeg', FIND); } catch (e) { FFMPEG = null; }
+try { FFPROBE = where.find('ffprobe', FIND); } catch (e) { FFPROBE = null; }
 const NO_FFMPEG = !(FFMPEG && FFPROBE) && 'no ffmpeg';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'justsound-switches-'));

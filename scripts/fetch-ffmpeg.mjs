@@ -19,7 +19,7 @@
  * The names carry the platform as well as the arch because Linux and macOS
  * both call themselves x64, so ffmpeg-x64 is ambiguous the moment both are
  * present, and a Linux box will happily pick up a Mach-O file and fail to run
- * it. src/binaries.cjs resolves exactly these names.
+ * it. src/kit/binaries.cjs looks for exactly these names.
  *
  * This script is also part of the licence notice. THIRD-PARTY-NOTICES.md says
  * which published builds are bundled; this is the record of where they came

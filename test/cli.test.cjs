@@ -25,15 +25,16 @@ const path = require('node:path');
 
 const CLI = path.join(__dirname, '..', 'src', 'cli.cjs');
 const binaries = require('../src/binaries.cjs');
-const VENDOR = [path.join(__dirname, '..', 'vendor', 'ffmpeg')];
+const where = require('../src/kit/binaries.cjs');
+const FIND = { root: path.join(__dirname, '..'), allowPath: true };
 // The room noise engine in vendor/ffmpeg, as a checkout with npm run fetch-deepfilter
 // and the release build have it. The CLI looks there before PATH.
-const VENDOR_DEEP = binaries.fromDir(VENDOR[0], binaries.ENHANCER);
+const VENDOR_DEEP = where.find(binaries.ENHANCER, { root: binaries.ROOT });
 
 let FFMPEG = null;
 let FFPROBE = null;
-try { FFMPEG = binaries.resolve('ffmpeg', VENDOR); } catch (err) { FFMPEG = null; }
-try { FFPROBE = binaries.resolve('ffprobe', VENDOR); } catch (err) { FFPROBE = null; }
+try { FFMPEG = where.find('ffmpeg', FIND); } catch (err) { FFMPEG = null; }
+try { FFPROBE = where.find('ffprobe', FIND); } catch (err) { FFPROBE = null; }
 
 /** Which kinds of stream are actually in a file, in the order ffprobe lists. */
 function streamTypes(file) {

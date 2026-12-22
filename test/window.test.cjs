@@ -26,6 +26,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const binaries = require('../src/binaries.cjs');
+const where = require('../src/kit/binaries.cjs');
 
 // Its own Electron profile for every run, removed on exit: a test that hangs
 // cannot leave its language (localStorage) or anything else set for the next
@@ -1193,7 +1194,7 @@ async function withChoices(win, ffmpeg, seen) {
     // at an unchanged file: the measurement is not kept past that change. With
     // the copy the app carries in vendor/ffmpeg it is always found, so then the
     // check is only that it is.
-    const carried = binaries.fromDir(path.join(ROOT, 'vendor', 'ffmpeg'), binaries.ENHANCER);
+    const carried = where.find(binaries.ENHANCER, { root: ROOT });
     if (carried) {
       const found = await page(`return (await window.justsound.probe({ video: ${JSON.stringify(tone)}, voice: { enabled: true }, music: null, output: {} })).hasEnhancer;`);
       if (found !== true) problems.push('the room noise engine the app carries was not found');
@@ -1565,7 +1566,7 @@ const seen = `const seen = (n) => {
    * skipped and says so.
    */
   let ffmpeg = null;
-  try { ffmpeg = binaries.resolve('ffmpeg', [path.join(ROOT, 'vendor', 'ffmpeg')], false); } catch (e) { /* skipped below */ }
+  try { ffmpeg = where.find('ffmpeg', { root: ROOT }); } catch (e) { /* skipped below */ }
   if (!ffmpeg) {
     console.log('skipped the file checks: no ffmpeg in vendor/ffmpeg (npm run fetch-ffmpeg)');
   } else {

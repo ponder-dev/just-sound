@@ -455,16 +455,19 @@ async function probeChannelBalance(ffmpeg, file) {
 }
 
 /*
- * Mains hum (hum.cjs): the first sound stream as mono samples at a low rate,
- * ten minutes of it at most, since hum does not come and go. Null when ffmpeg
- * would not decode it: the run then leaves the sound as it is, or notches the
- * frequency the person named.
+ * Mains hum (hum.cjs): each side of the first sound stream on its own, as
+ * samples at a low rate, ten minutes of it at most, since hum does not come and
+ * go. A mix of the two sides would hear hum from a side the run throws away,
+ * and lose hum that is in opposite phase on the two. Which side counts is
+ * plan.js's decision. Null when ffmpeg would not decode it: the run then leaves
+ * the sound as it is, or notches the frequency the person named.
  */
-function probeHum(ffmpeg, file) {
+function probeHum(ffmpeg, file, channels) {
+  const count = channels === 1 ? 1 : 2;
   return new Promise((resolve) => {
     const child = spawn(ffmpeg, [
       '-v', 'error', '-t', '600', '-i', file, '-vn', '-map', '0:a:0',
-      '-ac', '1', '-ar', String(HUM_RATE), '-f', 'f32le', '-',
+      '-ac', String(count), '-ar', String(HUM_RATE), '-f', 'f32le', '-',
     ], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
     const chunks = [];
     child.stdout.on('data', (c) => chunks.push(c));
@@ -472,9 +475,14 @@ function probeHum(ffmpeg, file) {
     child.on('close', (code) => {
       if (code !== 0) return resolve(null);
       const bytes = Buffer.concat(chunks);
-      const samples = new Float32Array(Math.floor(bytes.length / 4));
-      for (let i = 0; i < samples.length; i++) samples[i] = bytes.readFloatLE(i * 4);
-      resolve(detectHum(samples));
+      const frames = Math.floor(bytes.length / (4 * count));
+      resolve({
+        sides: Array.from({ length: count }, (_, side) => {
+          const samples = new Float32Array(frames);
+          for (let i = 0; i < frames; i++) samples[i] = bytes.readFloatLE((i * count + side) * 4);
+          return detectHum(samples);
+        }),
+      });
     });
   });
 }
@@ -542,6 +550,7 @@ async function probeOne(ffprobe, file) {
     videoIndex: video && Number.isInteger(video.index) ? video.index : null,
     videoCodec: video ? String(video.codec_name || '') : null,
     hasAudio: Boolean(audio),
+    channels: audio ? Number(audio.channels) || 0 : 0,
     audioCodec: audio ? String(audio.codec_name || '') : null,
     sampleRate: audio ? Number(audio.sample_rate) || 0 : null,
     channelFix: null,
@@ -567,7 +576,7 @@ async function probe(bins, job) {
     m.channelFix = await probeChannelBalance(ffmpeg, job.video);
     // Looked for whatever the job says, so a measurement kept by the window
     // still answers after the setting is changed.
-    m.hum = await probeHum(ffmpeg, job.video);
+    m.hum = await probeHum(ffmpeg, job.video, m.channels);
   }
 
   const music = musicFor(job);

@@ -71,11 +71,12 @@ test('a clean voice, noise, and a low note that stops are not taken for hum', ()
 });
 
 test('the setting decides what is notched', () => {
-  const m = { hasAudio: true, hum: detectHum(addTones(voice(12, RATE), RATE, hum(50))) };
+  const measured = (samples) => ({ hasAudio: true, hum: { sides: [detectHum(samples)] } });
+  const m = measured(addTones(voice(12, RATE), RATE, hum(50)));
   assert.match(plan.humFilter({}, m), /^bandreject=f=50\.00:/);
   assert.match(plan.humFilter({ hum: 60 }, m), /^bandreject=f=\d+\.\d\d:.*f=240/);
   assert.equal(plan.humFilter({ hum: 'off' }, m), null);
-  assert.equal(plan.humFilter({ hum: 'auto' }, { hasAudio: true, hum: detectHum(voice(12, RATE)) }), null);
+  assert.equal(plan.humFilter({ hum: 'auto' }, measured(voice(12, RATE))), null);
   // With the room noise engine, the notches go in before it hears the sound, once.
   assert.match(engine.buildVoiceExtract({ video: 'a.wav' }, m, 'v.wav').args.join(' '), /-af bandreject=f=50\.00/);
   assert.ok(!engine.buildProcess({ video: 'a.wav' }, m, { enhancedAudio: 'v.wav' }).filter.includes('bandreject'));
@@ -140,6 +141,64 @@ test('through the real ffmpeg the hum drops by at least 20 dB, and a clean clip 
     assert.ok(found.notes.some((n) => /mains hum at 50 Hz/.test(n)), JSON.stringify(found.notes));
     assert.ok(!dry(path.join(dir, 'hum50.wav'), '--hum', 'off').command.join(' ').includes('bandreject'));
     assert.ok(dry(clean, '--hum=60').command.join(' ').includes('bandreject=f=60.00'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// A sound made by ffmpeg from an expression (two, split by |, for two sides).
+function made(file, expression, seconds) {
+  execFileSync(FFMPEG, ['-v', 'error', '-y', '-f', 'lavfi', '-i', `aevalsrc='${expression}':s=48000:d=${seconds}`, file]);
+  return file;
+}
+
+const probe = (file) => engine.probe({ ffmpeg: FFMPEG, ffprobe: FFPROBE }, { video: file });
+
+test('a kick loop or a bass loop is not taken for hum', { skip: NO_FFMPEG }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js loop '));
+  try {
+    // 120 beats a minute: every line of the loop is 2 Hz from the next, and 50,
+    // 100 and 150 Hz are among them.
+    const beat = 'mod(t,0.5)';
+    const loops = {
+      kick: `0.5*tanh(2*sin(2*PI*(50*${beat}+3*(1-exp(-30*${beat})))))*exp(-9*${beat})`,
+      longKick: `0.5*tanh(2*sin(2*PI*50*${beat}))*exp(-4*${beat})`,
+      bass: `0.2*(sin(2*PI*50*${beat})+0.5*sin(2*PI*100*${beat})+0.3*sin(2*PI*150*${beat}))*exp(-9*${beat})`,
+      longBass: `0.2*(sin(2*PI*50*${beat})+0.5*sin(2*PI*100*${beat})+0.3*sin(2*PI*150*${beat}))*exp(-4*${beat})`,
+      line: '0.2*(sin(2*PI*if(lt(mod(t,2),1),50,75)*t)+0.4*sin(4*PI*if(lt(mod(t,2),1),50,75)*t))',
+    };
+    for (const [name, expression] of Object.entries(loops)) {
+      const m = await probe(made(path.join(dir, `${name}.wav`), expression, 20));
+      assert.equal(plan.humFound({}, m), null, name);
+      assert.equal(plan.humFilter({}, m), null, name);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('only hum on the sound that is kept is taken out, on either side, in phase or not', { skip: NO_FFMPEG }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'js sides '));
+  try {
+    const tones = '0.02*sin(2*PI*50*t)+0.01*sin(2*PI*150*t)';
+    const talk = '0.2*sin(2*PI*220*t)';
+    // Sound on the left, and only hum, far quieter, on the right: the repair
+    // throws the right away, so the left is not to be notched.
+    const dead = await probe(made(path.join(dir, 'dead.wav'), `${talk}|${tones}*0.5`, 8));
+    assert.equal(dead.channelFix, 'left');
+    assert.equal(plan.humFilter({}, dead), null);
+    assert.ok(!plan.validate({ video: 'a.wav' }, dead).some((p) => /hum/.test(p.message)));
+    assert.match(plan.humFilter({ repairChannels: false }, dead), /bandreject=f=50/, 'kept when the repair is off');
+    // Hum on the live side is found.
+    const live = await probe(made(path.join(dir, 'live.wav'), `${talk}+${tones}|0.001*sin(2*PI*900*t)`, 8));
+    assert.equal(plan.humFound({}, live), 50);
+    // Opposite phase on the two sides cancels in a mono mix.
+    const phase = await probe(made(path.join(dir, 'phase.wav'), `${talk}+(${tones})|${talk}-(${tones})`, 8));
+    assert.equal(plan.humFound({}, phase), 50);
+
+    const dry = (file) => spawnSync(process.execPath, [path.join(ROOT, 'src', 'cli.cjs'), file, '--dry-run'], { encoding: 'utf8' }).stdout;
+    assert.match(dry(made(path.join(dir, 'blip.wav'), talk, 1)), /Mains hum: too short to tell/);
+    assert.match(dry(path.join(dir, 'dead.wav')), /Mains hum: none found/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

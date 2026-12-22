@@ -6,11 +6,16 @@
  * Pure: mono samples in, an answer out. The engine decodes the samples.
  *
  * Hum is a set of very steady, very narrow tones at the mains frequency (50 or
- * 60 Hz) and its whole multiples. So the sound is cut into windows of about
- * four seconds, and in each one the strongest point at every multiple is
- * compared with what surrounds it. A tone counts only when it stands well clear
- * in most of the windows: speech moves in pitch, a bass note stops, hum does
- * neither.
+ * 60 Hz) and its whole multiples. It is taken for hum only when all of this is
+ * true, because a kick or a bass loop makes tones at these frequencies too:
+ *
+ *   the fundamental stands out in most of the windows of about four seconds
+ *   the sound is cut into, AND at least one exact multiple of it stands out
+ *   wherever the rest of the sound is quiet enough to show it;
+ *   each stands well above the lines right beside it, not only above the
+ *   gaps: a sound repeating every beat is a comb of lines a beat rate apart;
+ *   the fundamental is there all the time, in every short slice too: a kick
+ *   dies away between beats and hum does not.
  */
 
 const RATE = 4000;          // enough for the eighth harmonic of 60 Hz
@@ -20,6 +25,10 @@ const HARMONICS = 8;
 const ALWAYS = 4;           // the fundamental and these first multiples are notched
 const STANDS_OUT = 15;      // dB above the surroundings
 const AUDIBLE = -70;        // dBFS; quieter than this is left alone
+const ALONE = 8;            // dB the fundamental stands above the strongest thing beside it
+const ALONE_MULTIPLE = 6;   // and a multiple, which talking covers more often
+const SLICE = RATE / 4;     // a quarter second, for "there all the time"
+const STEADY = 0.57;         // the quiet slices against the usual level
 
 // In place, radix 2.
 function fft(re, im) {
@@ -70,8 +79,9 @@ function spectrum(samples, start, length) {
 const bin = (hz) => Math.round(hz * SIZE / RATE);
 
 // The strongest bin within half a hertz (a little more higher up, where the
-// mains drifting counts for more), and how far it stands above the median of
-// the bins from 2.5 to 10 Hz away.
+// mains drifting counts for more). over: how far it stands above the median of
+// the bins from 2.5 to 10 Hz away. alone: how far above the strongest bin from
+// 0.75 to 5 Hz either side, where a beat's other lines are.
 function measureAt(power, hz) {
   const reach = 0.5 + 0.05 * hz / 50;
   let peak = bin(hz - reach);
@@ -82,11 +92,34 @@ function measureAt(power, hz) {
   }
   around.sort((a, b) => a - b);
   const floor = around[around.length >> 1] || 1e-20;
-  // Something stronger just outside the reach (a bass note a hertz away) means
-  // this is its skirt, not a tone of its own.
-  let beside = false;
-  for (let i = bin(hz - 1.5); i <= bin(hz + 1.5); i++) if (power[i] > power[peak]) beside = true;
-  return { peak, value: power[peak], over: beside ? 0 : 10 * Math.log10((power[peak] + 1e-20) / floor) };
+  let beside = 0;
+  for (let i = peak - bin(5); i <= peak + bin(5); i++) {
+    if (Math.abs(i - peak) >= bin(0.75) && power[i] > beside) beside = power[i];
+  }
+  const db = (other) => 10 * Math.log10((power[peak] + 1e-20) / (other + 1e-20));
+  return { peak, value: power[peak], over: db(floor), alone: db(beside) };
+}
+
+// Is a tone at this frequency there all the time? Its level in each slice,
+// with the quietest tenth compared with the upper quarter. Digital silence says
+// nothing.
+function steady(samples, hz) {
+  const levels = [];
+  const step = 2 * Math.PI * hz / RATE;
+  for (let start = 0; start + SLICE <= samples.length; start += SLICE) {
+    let re = 0;
+    let im = 0;
+    let energy = 0;
+    for (let i = 0; i < SLICE; i++) {
+      const x = samples[start + i];
+      const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / SLICE);
+      re += x * w * Math.cos(step * i);
+      im += x * w * Math.sin(step * i);
+      energy += x * x;
+    }
+    if (energy / SLICE >= 1e-9) levels.push(Math.hypot(re, im));
+  }
+  return levels.length > 0 && quantile(levels, 0.1) >= STEADY * quantile(levels, 0.75);
 }
 
 // Where a peak really is, between bins.
@@ -102,14 +135,14 @@ const round = (x) => Math.round(x * 100) / 100;
 
 /**
  * @param samples  mono samples from -1 to 1 at RATE
- * @returns { found: 50 | 60 | null, notches: { 50: [hz...], 60: [hz...] } }
+ * @returns { found: 50 | 60 | null, score, notches: { 50: [hz...], 60: [hz...] } }
  *          notches are what to take out for each mains frequency, at the
  *          frequency measured, so a person who names one gets it exactly.
  */
 function detectHum(samples) {
-  const nothing = { found: null, notches: { 50: nominal(50), 60: nominal(60) } };
+  const nothing = { found: null, score: 0, notches: { 50: nominal(50), 60: nominal(60) } };
   // Under two seconds a steady tone cannot be told from any other.
-  if (!samples || samples.length < 2 * RATE) return nothing;
+  if (!samples || samples.length < 2 * RATE) return { ...nothing, tooShort: true };
   const length = Math.min(SIZE, samples.length);
   const average = new Float64Array(SIZE / 2);
   const windows = [];
@@ -123,28 +156,28 @@ function detectHum(samples) {
   // One window cannot show that a tone stays, so it has to stand out further.
   const need = STANDS_OUT + (windows.length < 2 ? 5 : 0);
 
-  const out = { found: null, notches: {} };
-  let best = 0;
+  const out = { found: null, score: 0, notches: {} };
   for (const base of BASES) {
     const tones = [];
     for (let k = 1; k <= HARMONICS; k++) {
       const overs = [];
+      const alones = [];
       const levels = [];
       for (const w of windows) {
         const m = measureAt(w.power, base * k);
         overs.push(m.over);
+        alones.push(m.alone);
         levels.push(20 * Math.log10(2 * Math.sqrt(m.value) / w.sum + 1e-12));
       }
-      // Standing out in at least six windows of ten: under loud talking or music
-      // a quiet hum is covered in some of them.
-      const over = quantile(overs, 0.4);
-      const level = quantile(levels, 0.5);
-      tones.push({ k, over, strong: over >= need && level >= AUDIBLE });
+      // The fundamental stands out in at least six windows of ten. A multiple
+      // sits where voices and music are, so it needs only the quieter windows,
+      // a quarter of them or more: under loud talking it is covered in the rest.
+      const q = k === 1 ? 0.4 : 0.75;
+      const over = quantile(overs, q);
+      const strong = over >= need && quantile(alones, q) >= (k === 1 ? ALONE : ALONE_MULTIPLE)
+        && quantile(levels, 0.5) >= AUDIBLE;
+      tones.push({ k, over, strong });
     }
-    const [first, ...rest] = tones;
-    const near = rest.filter((t) => t.k <= 5);
-    const present = (first.strong && (first.over >= need + 5 || near.some((t) => t.over >= need - 3)))
-      || near.filter((t) => t.strong && t.over >= need + 3).length >= 2;
 
     let weight = 0;
     let sum = 0;
@@ -156,7 +189,9 @@ function detectHum(samples) {
     }
     const f0 = weight ? Math.max(base - 0.5, Math.min(base + 0.5, sum / weight)) : base;
     out.notches[base] = tones.filter((t) => t.k <= ALWAYS || t.strong).map((t) => round(f0 * t.k));
-    if (present && weight > best) { best = weight; out.found = base; }
+    const [first, ...rest] = tones;
+    const present = first.strong && rest.some((t) => t.k <= 5 && t.strong) && steady(samples, f0);
+    if (present && weight > out.score) { out.score = weight; out.found = base; }
   }
   return out;
 }

@@ -386,6 +386,27 @@ function humChoice(job) {
   return HUM_CHOICES.indexOf(text) >= 0 ? text : null;
 }
 
+/*
+ * What was measured on the sound the run keeps. m.hum.sides is one measurement
+ * for each side (one for a mono file). When a one-channel recording is being
+ * repaired only the live side counts: hum on the side thrown away must not
+ * notch the other. Otherwise either side counts, the clearer one first.
+ */
+function humSides(job, measurements) {
+  const m = measurements || {};
+  const sides = (m.hum && m.hum.sides) || [];
+  if ((job || {}).repairChannels !== false && m.channelFix && sides.length === 2) {
+    return [sides[m.channelFix === 'left' ? 0 : 1]];
+  }
+  return sides.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+}
+
+/** 50 or 60 when that hum is on the sound the run keeps, else null. */
+function humFound(job, measurements) {
+  const side = humSides(job, measurements).find((s) => s.found);
+  return side ? side.found : null;
+}
+
 /**
  * The notches for this job: one narrow cut at the mains frequency and at each
  * multiple, a little wider higher up, where the mains drifting moves a tone
@@ -395,9 +416,11 @@ function humFilter(job, measurements) {
   const choice = humChoice(job);
   const m = measurements || {};
   if (!choice || choice === 'off' || m.hasAudio === false) return null;
-  const base = choice === 'auto' ? (m.hum && m.hum.found) : Number(choice);
+  const base = choice === 'auto' ? humFound(job, m) : Number(choice);
   if (!base) return null;
-  const list = (m.hum && m.hum.notches && m.hum.notches[base]) || [1, 2, 3, 4].map((k) => k * base);
+  const sides = humSides(job, m);
+  const side = sides.find((s) => s.found === base) || sides[0];
+  const list = (side && side.notches && side.notches[base]) || [1, 2, 3, 4].map((k) => k * base);
   return list.map((hz) => `bandreject=f=${Number(hz).toFixed(2)}:t=h:w=${Math.min(8, 2 + Math.round(hz / base))}:r=f64`).join(',');
 }
 
@@ -662,8 +685,8 @@ function validate(job, measurements) {
   const hum = humChoice(j);
   if (!hum) {
     problems.push({ level: 'error', message: planWords.t('The hum setting has to be auto, 50, 60 or off.') });
-  } else if (hum === 'auto' && m.hasAudio !== false && m.hum && m.hum.found) {
-    problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: m.hum.found }) });
+  } else if (hum === 'auto' && m.hasAudio !== false && humFound(j, m)) {
+    problems.push({ level: 'info', message: planWords.t('There is mains hum at {hz} Hz, so it is taken out.', { hz: humFound(j, m) }) });
   }
 
   // ---- the voice ----
@@ -792,6 +815,7 @@ const soundPlan = {
   HUM_CHOICES,
   humChoice,
   humFilter,
+  humFound,
   isSoundFile,
   defaultFormatFor,
   losslessCodecFor,

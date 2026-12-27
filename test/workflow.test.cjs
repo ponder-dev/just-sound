@@ -71,9 +71,12 @@ test('each platform fetches its own ffmpeg through the cache, never an artifact'
   assert.match(b, /npm run fetch-ffmpeg -- \$\{\{ matrix\.ffmpeg \}\}/);
   assert.match(b, /run: npm run fetch-deepfilter\n/);
   assert.doesNotMatch(code, /\n  ffmpeg:\n/);
-  const script = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'fetch-ffmpeg.mjs'), 'utf8');
+  // asked of the fetch script itself: a flag fetches that platform's builds and no other
+  const { wanted } = require('../scripts/kit/fetch-lib.cjs');
+  const fetches = (flag) => [...new Set(wanted([flag], 'none', 'none').map(([p]) => p))].join();
+  const platform = { '--mac': 'darwin', '--linux': 'linux', '--win': 'win32' };
   for (const flag of ['--mac', '--linux', '--win']) {
     assert.ok(b.includes(`ffmpeg: '${flag}'`), `a platform asks for ${flag}`);
-    assert.ok(script.includes(`'${flag}': [`), `the fetch script knows ${flag}`);
+    assert.equal(fetches(flag), platform[flag], flag);
   }
 });

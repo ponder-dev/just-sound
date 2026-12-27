@@ -23,16 +23,14 @@ const plan = require('./plan.js');
 const engine = require('./engine.cjs');
 const binaries = require('./binaries.cjs');
 const where = require('./kit/binaries.cjs');
-const { scan, places } = require('./scan.cjs');
+const { scan, places, passedOver, VIDEO: VIDEO_EXTENSIONS } = require('./scan.cjs');
+// samePath ignores case where a Mac or Windows drive does, so CLIP.MP4 is not
+// waved through as a place to write over clip.mp4.
+const { oneOf, switchOn, samePath } = require('./kit/options.cjs');
 
 const VERSION = require('../package.json').version;
 // The kit it is built with, the one kit.lock names (the folder intake is the kit's).
 const KIT = require('./kit/scan.cjs').VERSION;
-
-// mac and windows treat two names differing only by case as the same file, so
-// the overwrite guard has to as well, or it will wave through CLIP.MP4 as a
-// place to write over clip.mp4.
-const CASE_BLIND = process.platform === 'darwin' || process.platform === 'win32';
 
 // The lists a person picks from. They are keyed objects in plan.js so the app
 // can show a label with each, and the names are all this needs.
@@ -41,9 +39,8 @@ const FORMATS = Object.keys(plan.OUTPUT_FORMATS);
 const tool = (name) => where.binary(name, { root: binaries.ROOT, allowPath: true });
 const switches = require('./switches.js');
 
-// What the window's Open dialog offers, so the two agree about what goes in.
-// Anything ffprobe can read is tried; these are the ones named.
-const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.mpg', '.mpeg', '.wmv', '.flv'];
+// With VIDEO_EXTENSIONS above, what the window's Open dialog offers, so the two
+// agree about what goes in. Anything ffprobe can read is tried.
 const AUDIO_EXTENSIONS = plan.SOUND_EXTENSIONS;
 
 /*
@@ -233,14 +230,9 @@ function describe() {
 
 /** Seconds from "12", "1:23" or "1:02:03.5". */
 function parseTime(flag, text) {
-  const parts = String(text).trim().split(':');
-  if (String(text).trim().startsWith('-')) {
-    throw new UsageError(`${flag} ${text}: a time cannot be negative. Use seconds, mm:ss or hh:mm:ss.`);
-  }
-  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) {
-    throw new UsageError(`${flag} ${text}: not a time. Use seconds, mm:ss or hh:mm:ss.`);
-  }
-  return parts.reduce((total, p) => total * 60 + Number(p), 0);
+  const time = plan.readTime(flag, text);
+  if (time.error) throw new UsageError(time.error);
+  return time.seconds;
 }
 
 /*
@@ -285,16 +277,10 @@ function parseVolume(flag, text) {
   return pct || n > 1 ? n / 100 : n;
 }
 
-function oneOf(what, value, allowed) {
-  const found = allowed.find((a) => a.toLowerCase() === String(value).toLowerCase());
-  if (!found) throw new UsageError(`${what} ${value}: pick one of ${allowed.join(', ')}.`);
-  return found;
-}
-
 function parseArgs(argv) {
   const parsed = {
     video: null, files: [], beside: false, voice: {}, music: {}, wantsMusic: false, output: null,
-    format: null, repair: null, hum: null, normalise: null, job: null, json: false,
+    format: null, repair: null, duck: null, hum: null, normalise: null, job: null, json: false,
     dryRun: false, quiet: false, progress: false, lossless: false,
     losslessCodec: switches.LOSSLESS_CODEC, defaultOutput: switches.DEFAULT_OUTPUT,
   };
@@ -320,32 +306,36 @@ function parseArgs(argv) {
       return next;
     };
 
+    const on = () => switchOn(flag, inline, UsageError);
+
     switch (flag) {
-      case '--dry-run': parsed.dryRun = true; break;
-      case '--quiet': parsed.quiet = true; break;
-      case '--json': parsed.json = true; break;
-      case '--progress': parsed.progress = true; break;
-      case '--lossless': parsed.lossless = true; break;
-      case '--lossless-codec': parsed.losslessCodec = oneOf('--lossless-codec', value(), plan.LOSSLESS_CODECS); break;
-      case '--default-output': parsed.defaultOutput = oneOf('--default-output', value(), plan.DEFAULT_OUTPUTS); break;
-      case '--beside': parsed.beside = true; break;
+      case '--dry-run': parsed.dryRun = on(); break;
+      case '--quiet': parsed.quiet = on(); break;
+      case '--json': parsed.json = on(); break;
+      case '--progress': parsed.progress = on(); break;
+      case '--lossless': parsed.lossless = on(); break;
+      // Read by main before this; here only so that =false is not an unknown option.
+      case '--help': case '--version': case '--describe': on(); break;
+      case '--lossless-codec': parsed.losslessCodec = oneOf('--lossless-codec', value(), plan.LOSSLESS_CODECS, UsageError); break;
+      case '--default-output': parsed.defaultOutput = oneOf('--default-output', value(), plan.DEFAULT_OUTPUTS, UsageError); break;
+      case '--beside': parsed.beside = on(); break;
       case '--job': parsed.job = value(); break;
       // --out as well, because that is what Just Fits and Just JPEG call it.
       case '-o': case '--out': case '--output': parsed.output = value(); break;
-      case '--format': parsed.format = oneOf('--format', value(), FORMATS); break;
+      case '--format': parsed.format = oneOf('--format', value(), FORMATS, UsageError); break;
 
-      case '--no-voice': parsed.voice.enabled = false; break;
-      case '--no-enhance': parsed.voice.enhance = false; break;
+      case '--no-voice': parsed.voice.enabled = !on(); break;
+      case '--no-enhance': parsed.voice.enhance = !on(); break;
       case '--noise': case '--clarity': case '--evenness': case '--warmth':
         parsed.voice[flag.slice(2)] = parseSlider(flag, value());
         break;
 
-      case '--no-repair': parsed.repair = false; break;
-      case '--hum': parsed.hum = oneOf('--hum', value(), plan.HUM_CHOICES); break;
+      case '--no-repair': parsed.repair = !on(); break;
+      case '--hum': parsed.hum = oneOf('--hum', value(), plan.HUM_CHOICES, UsageError); break;
       // Both spellings, because refusing one of them would be a joke at the
       // expense of whoever typed it, and this is the one flag people will
       // reach for in a hurry.
-      case '--no-normalise': case '--no-normalize': parsed.normalise = false; break;
+      case '--no-normalise': case '--no-normalize': parsed.normalise = !on(); break;
 
       case '--music':
         parsed.wantsMusic = true;
@@ -356,7 +346,11 @@ function parseArgs(argv) {
       case '--music-offset': parsed.music.offset = parseTime(flag, value()); break;
       case '--fade-in': parsed.music.fadeIn = parseTime(flag, value()); break;
       case '--fade-out': parsed.music.fadeOut = parseTime(flag, value()); break;
-      case '--no-duck': parsed.music.duck = false; break;
+      // Off (--no-duck=false) asks for no bed of its own, it only beats a job file.
+      case '--no-duck':
+        if (on()) parsed.music.duck = false;
+        else { delete parsed.music.duck; parsed.duck = true; }
+        break;
 
       default:
         if (flag === '-') {
@@ -406,6 +400,11 @@ function readJson(where) {
 function buildJob(parsed) {
   const base = JSON.parse(JSON.stringify(plan.DEFAULT_JOB));
   const fromFile = parsed.job !== null ? readJson(parsed.job) : {};
+  // A job file may write a time the way the flags take it, "0:05".
+  for (const key of ['offset', 'startAt', 'fadeIn', 'fadeOut']) {
+    const time = (fromFile.music || {})[key];
+    if (typeof time === 'string' && time.includes(':')) fromFile.music[key] = parseTime(`The job's music "${key}"`, time);
+  }
 
   const job = {
     ...base,
@@ -434,17 +433,12 @@ function buildJob(parsed) {
   job.music = wantsMusic
     ? { ...plan.DEFAULT_MUSIC, ...(fromFile.music || {}), ...parsed.music }
     : null;
+  if (job.music && parsed.duck !== null) job.music.duck = parsed.duck;
 
   return job;
 }
 
 /* --- refusing to clobber ------------------------------------------------ */
-
-function samePath(a, b) {
-  const left = path.resolve(a);
-  const right = path.resolve(b);
-  return CASE_BLIND ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
 
 /*
  * The third of the three places this is enforced: plan.js decides the name,
@@ -679,6 +673,7 @@ const report = {
   counts: { results: 0, skipped: 0, failed: 0 },
   line(obj) { if (this.on) process.stdout.write(JSON.stringify(obj) + '\n'); },
   result(obj) { this.counts.results++; this.line({ type: 'result', ...obj }); },
+  skip(obj) { this.counts.skipped++; this.line({ type: 'skip', ok: true, ...obj }); },
   error(code, message, input) { this.counts.failed++; this.line({ type: 'error', ok: false, code, message, ...(input ? { input } : {}) }); },
   done(exit) { this.line({ type: 'done', ok: exit === 0, ...this.counts, exit }); },
 };
@@ -690,6 +685,13 @@ const STAGES = {
   'Working on the sound': 'encode',
   Done: 'done',
 };
+
+// The folder of each file saved so far, for what a stopped run says.
+const saved = [];
+function stoppedSentence() {
+  if (!saved.length) return 'Stopped. Nothing was written.';
+  return `Stopped. ${saved.length === 1 ? '1 file was' : `${saved.length} files were`} saved in ${[...new Set(saved)].join(', ')}.`;
+}
 
 // The control handle of the run in progress, so a signal can stop ffmpeg.
 const ctl = engine.control();
@@ -735,11 +737,14 @@ async function soundMany(parsed, job) {
   if (job.output && job.output.path) throw new UsageError('The job names one output file, and this is several files.');
   if (parsed.files.includes('-')) throw new UsageError('This reads files, not standard input: name the files or a folder.');
   const found = await scan(parsed.files);
+  // Said, not silent: a person's own "take-sound.wav" looks like a result too.
+  const over = await passedOver(parsed.files, found);
+  const why = over.length ? `${plan.passedOverNote(over.length)} Name a file itself to work on it.` : '';
   // Nothing at all to work on is a usage error, as it is for one file. Some
   // paths missing among files that exist is a failure of those paths, said per
   // file below, so the rest are still worked on.
   if (!found.files.length && found.missing.length) throw new UsageError(`No such file: ${found.missing[0]}`);
-  if (!found.files.length) throw new UsageError(`There are no videos or sound files in ${parsed.files.join(', ')}.`);
+  if (!found.files.length) throw new UsageError(`There are no videos or sound files in ${parsed.files.join(', ')}.${why && ` ${why}`}`);
   for (const file of plan.inputPaths({ music: job.music })) {
     if (!fs.existsSync(file)) throw new UsageError(`No such file: ${file}`);
     if (!fs.statSync(file).isFile()) throw new UsageError(`${file} is a folder, and the music is one file.`);
@@ -762,6 +767,8 @@ async function soundMany(parsed, job) {
   const folders = new Set();
   let worked = 0;
   let failed = 0;
+  for (const input of over) report.skip({ input, reason: 'own-result', message: why });
+  if (why) say(why);
   for (const missing of found.missing) {
     report.error('not-found', `No such file: ${missing}`, missing);
     say(`${missing}: No such file`);
@@ -794,6 +801,7 @@ async function soundMany(parsed, job) {
     const out = path.resolve(plan.outputFor(j, fs.existsSync));
     const notes = plan.validate(j, measurements).filter((p) => p.level !== 'error').map((p) => p.message);
     losslessNote(parsed, j, notes);
+    for (const note of parsed.quiet ? [] : notes) say(`${tag}: Note: ${note}`);
     if (parsed.dryRun) {
       // As for one file: with the extra program installed and room noise asked
       // for, the real run reads a cleaned file and the built-in model is not used.
@@ -805,6 +813,7 @@ async function soundMany(parsed, job) {
         command: [ffmpeg, ...built.args, out], notes,
       });
       say(`${tag}: would write ${out}`);
+      if (!report.on) process.stdout.write(dryRun(j, measurements, out, ffmpeg, deepFilter, parsed.lossless, parsed.losslessCodec));
       worked++;
       continue;
     }
@@ -829,6 +838,7 @@ async function soundMany(parsed, job) {
       if (where.folder) folders.add(where.folder);
       if (shown) process.stderr.write('\r\x1b[K');
       worked++;
+      saved.push(where.folder || path.dirname(result.path));
       if (report.on) {
         report.result({ ok: true, input: f.path, output: result.path, bytes: fs.statSync(result.path).size, path: result.path, format: j.output.format, enhanced: result.enhanced, lossless: parsed.lossless, notes });
       } else {
@@ -855,11 +865,14 @@ async function soundMany(parsed, job) {
 async function main(argv) {
   // Answered before anything else is looked at: a bad option beside them still
   // gets an answer, no file is opened and stdin is never read (section 2).
-  if (argv.includes('-h') || argv.includes('--help')) { process.stdout.write(usage() + '\n'); return 0; }
-  if (argv.includes('-V') || argv.includes('--version')) { process.stdout.write(VERSION + '\n'); return 0; }
-  if (argv.includes('--describe')) { process.stdout.write(JSON.stringify(describe(), null, 2) + '\n'); return 0; }
+  // Each as parseArgs reads a switch: --help=false is not asking for help.
+  const asked = (name) => argv.some((a) => (a === name || a.startsWith(`${name}=`))
+    && !/=(false|no|off|0)$/i.test(a));
+  if (argv.includes('-h') || asked('--help')) { process.stdout.write(usage() + '\n'); return 0; }
+  if (argv.includes('-V') || asked('--version')) { process.stdout.write(VERSION + '\n'); return 0; }
+  if (asked('--describe')) { process.stdout.write(JSON.stringify(describe(), null, 2) + '\n'); return 0; }
 
-  report.on = argv.some((a) => a === '--json' || a.startsWith('--json='));
+  report.on = asked('--json');
   const parsed = parseArgs(argv);
   const job = buildJob(parsed);
   if (!job.video) {
@@ -1000,19 +1013,22 @@ process.stdout.on('error', (err) => {
 });
 
 /*
- * Ctrl-C, a terminate or a hang-up should stop ffmpeg rather than orphan it,
- * and the engine's control handle is the only thing that knows which child to
- * kill.
+ * Ctrl-C, a terminate or a hang-up should stop ffmpeg rather than orphan it.
+ * The engine's control handle knows the program that is writing, and the
+ * engine itself the ones that are only measuring.
  *
- * It stops the child and waits rather than exiting on the spot, because the
- * engine deletes the part file when the child closes, and exiting first left
- * it behind. With no child running there is nothing to wait for.
+ * It stops the writing one and waits rather than exiting on the spot, because
+ * the engine deletes the part file when the child closes, and exiting first
+ * left it behind. With none writing there is nothing to wait for.
  */
 function stop(code) {
   stoppedWith = code;
-  if (emptyIfStopped && !ctl.child) removeIfEmpty(emptyIfStopped);
-  if (ctl.child) { ctl.cancel(); return; }
-  report.error('stopped', 'Stopped before anything was written.');
+  engine.abandon();
+  ctl.cancel();
+  if (ctl.child) return;
+  if (emptyIfStopped) removeIfEmpty(emptyIfStopped);
+  report.error('stopped', stoppedSentence());
+  process.stderr.write(stoppedSentence() + '\n');
   finish(code);
 }
 
@@ -1028,7 +1044,9 @@ if (require.main === module) {
       const message = String((err && err.message) || err);
       let code;
       let word;
+      let said = message;
       if (err && err.cancelled) {
+        said = stoppedSentence();
         // 129, 130 or 143 for a run that was stopped, as a shell reports the
         // signal, so a script can tell "stopped" from "failed".
         code = stoppedWith || 130;
@@ -1040,8 +1058,8 @@ if (require.main === module) {
         code = 1;
         word = (err && typeof err.code === 'string' && /^[a-z-]+$/.test(err.code)) ? err.code : 'failed';
       }
-      report.error(word, message);
-      process.stderr.write(message + '\n');
+      report.error(word, said);
+      process.stderr.write(said + '\n');
       finish(code);
     });
 }

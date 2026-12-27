@@ -698,7 +698,7 @@ test('a batch with one missing path still works on the rest, and exits 3', { ski
 test('a file with nothing in it, and one that is not media, are told apart', { skip: !FFMPEG && 'no ffmpeg' }, () => {
   const empty = path.join(dir, 'empty.mp4');
   fs.writeFileSync(empty, '');
-  assert.match(refuses([empty], 'empty'), /is empty/);
+  assert.match(refuses([empty], 'empty'), /empty\.mp4 is empty: there is nothing in the file to read\. It may be a download that did not finish\./);
   const junk = path.join(dir, 'junk.mp4');
   fs.writeFileSync(junk, 'this is not a video at all, only words');
   assert.match(refuses([junk], 'junk'), /not a video or sound file, or it is damaged or cut short/);
@@ -805,4 +805,296 @@ test('a room noise engine that will not run, in a folder: each file says so, qui
   } finally {
     fs.rmSync(copy.root, { recursive: true, force: true });
   }
+});
+
+/* --- two microphones, quiet voices and late sound ------------------------ */
+
+const noTools = (!FFMPEG || !FFPROBE) && 'no ffmpeg';
+const ff = (...args) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
+const dryResult = (args) => lines(run([...args, '--dry-run', '--json'])).find((l) => l.type === 'result');
+const graphOf = (args) => dryResult(args).command.join(' ');
+
+// Syllables of a tone at about this level, between the two times given.
+const syllables = (db, hz, when) => `${(10 ** (db / 20) * 2.3).toFixed(6)}*(0.5-0.5*cos(2*PI*4*t))*sin(2*PI*${hz}*t)*(${when})`;
+const between = (a, b) => `gte(t,${a})*lt(t,${b})`;
+
+function makeStereo(name, left, right, seconds = 30) {
+  const out = path.join(dir, name);
+  const esc = (e) => e.replace(/,/g, '\\,');
+  ff('-f', 'lavfi', '-i', `aevalsrc=${esc(left)}|${esc(right)}:s=16000:d=${seconds}`, out);
+  return out;
+}
+
+test('a second person on their own channel who speaks little is not taken for a dead side', { skip: noTools }, () => {
+  const first = `not(${between(12, 15)})`;
+  const one = syllables(-18, 180, first);
+  for (const level of [-18, -40]) {
+    const two = syllables(level, 260, between(12, 14));
+    // Each microphone hears the other person faintly.
+    const talk = makeStereo(`two-mics${-level}.wav`, `${one}+0.05*${two}`, `${two}+0.05*${one}`);
+    assert.equal(graphOf([talk]).includes('pan='), false, `second voice at ${level} dB`);
+    const swapped = makeStereo(`two-mics-swapped${-level}.wav`, `${two}+0.05*${one}`, `${one}+0.05*${two}`);
+    assert.equal(graphOf([swapped]).includes('pan='), false, `second voice on the left at ${level} dB`);
+  }
+});
+
+test('a side with only hiss, faint bleed, a knock or a moment of sound is still repaired', { skip: noTools }, () => {
+  const one = syllables(-18, 180, 'lt(mod(t,5),4)');
+  const hiss = (db) => `${(10 ** (db / 20) * 3.46).toFixed(6)}*(random(0)-0.5)`;
+  const cases = {
+    silent: '0',
+    hiss60: hiss(-60),
+    hiss33: hiss(-33),
+    bleed40: `0.01*${one}`,
+    bleed14: `0.2*${one}`,
+    'bleed-and-hiss': `0.05*${one}+${hiss(-50)}`,
+    knock: `0.05*${one}+${syllables(-15, 500, between(4.3, 4.7))}`,
+    // 50 dB under the voice: not somebody talking to them.
+    faraway: syllables(-68, 260, between(9, 13)),
+  };
+  for (const [name, right] of Object.entries(cases)) {
+    const clip = makeStereo(`dead-${name}.wav`, one, right);
+    assert.match(graphOf([clip]), /pan=stereo\|c0=c0\|c1=c0/, name);
+  }
+});
+
+function makeVoice(name, db) {
+  return makeStereo(name, syllables(db, 180, 'gte(mod(t,4),2)'), syllables(db, 180, 'gte(mod(t,4),2)'), 12);
+}
+
+test('a quiet voice still lowers the music, and an ordinary one is left as it was', { skip: noTools }, () => {
+  const bed = path.join(dir, 'bed3k.wav');
+  ff('-f', 'lavfi', '-i', 'aevalsrc=0.1*sin(2*PI*3000*t):s=48000:d=12', bed);
+  // The music's level while the voice speaks and while it does not.
+  const lowered = (voice) => {
+    const out = path.join(dir, `ducked-${path.parse(voice).name}.m4a`);
+    run([voice, '--music', bed, '--music-volume', '1', '--no-normalise', '-o', out, '--quiet']);
+    const level = (from) => {
+      const r = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', out, '-af',
+        `highpass=f=2000,highpass=f=2000,highpass=f=2000,atrim=${from}:${from + 1.2},astats`, '-f', 'null', '-'], { encoding: 'utf8' });
+      return Number(/RMS level dB: (-?[\d.]+)/.exec(r.stderr)[1]);
+    };
+    return level(5.2 - 4) - level(6.6);
+  };
+  for (const db of [-35, -45]) {
+    const by = lowered(makeVoice(`quiet${-db}.wav`, db));
+    assert.ok(by > 8, `a ${db} dB voice lowered the music by only ${by} dB`);
+  }
+  for (const db of [-14, -24]) {
+    const voice = makeVoice(`ordinary${-db}.wav`, db);
+    assert.match(graphOf([voice, '--music', bed]), /makeup=1\[ducked\]/, `${db} dB: the same compressor as before`);
+  }
+  // The steady noise of a room is not a voice for the music to duck under.
+  const room = path.join(dir, 'room.wav');
+  ff('-f', 'lavfi', '-i', 'anoisesrc=d=12:a=0.004:r=48000', room);
+  assert.match(graphOf([room, '--music', bed]), /makeup=1\[ducked\]/);
+});
+
+test('a very quiet voice under music that is not lowered gets a note', { skip: noTools }, () => {
+  const bed = makeMusic('note-bed.mp3');
+  const note = (args) => dryResult(args).notes.filter((n) => /very quiet/.test(n)).length;
+  const quiet = makeVoice('note-quiet.wav', -45);
+  assert.equal(note([quiet, '--music', bed, '--no-duck']), 1);
+  assert.equal(note([quiet, '--music', bed]), 0, 'ducked: no note');
+  assert.equal(note([quiet]), 0, 'no music: no note');
+  assert.equal(note([makeVoice('note-loud.wav', -18), '--music', bed, '--no-duck']), 0);
+});
+
+// A picture that turns white and a beep, made at the same moment (3 seconds in
+// when nothing starts late), with the sound or the picture starting a second
+// late, or a second sound track that starts before both.
+function makeSync(name, { lateSound = 0, latePicture = 0, otherFirst = 0 } = {}) {
+  const v = path.join(dir, 'sync-v.mp4');
+  const a = path.join(dir, 'sync-a.m4a');
+  ff('-f', 'lavfi', '-i', `color=black:size=160x120:rate=25:duration=${8 - latePicture},drawbox=c=white:t=fill:enable='gte(t,${3 - latePicture})'`,
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-bf', '0', v);
+  ff('-f', 'lavfi', '-i', `aevalsrc=0.4*sin(2*PI*1000*t)*${between(3 - lateSound, 3.3 - lateSound).replace(/,/g, '\\,')}+0.002*(random(0)-0.5):s=48000:d=${8 - lateSound}`, a);
+  const out = path.join(dir, name);
+  const other = otherFirst ? ['-f', 'lavfi', '-i', 'sine=frequency=300:duration=8'] : [];
+  ff('-itsoffset', String(latePicture + otherFirst), '-i', v, '-itsoffset', String(lateSound + otherFirst), '-i', a, ...other,
+    '-map', '0:v', '-map', '1:a', ...(otherFirst ? ['-map', '2:a'] : []), '-c:v', 'copy', '-c:a', 'aac', out);
+  return out;
+}
+
+/** How far the beep is from the flash in a result, in seconds. Heard at the beep's own pitch: the hiss before it is brought up too. */
+function offBy(file) {
+  const times = execFileSync(FFPROBE, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8' }).split('\n').map(parseFloat);
+  const grey = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-map', '0:v:0', '-vf', 'scale=1:1,format=gray', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-']);
+  const sound = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-map', '0:a:0', '-af', 'aresample=48000:async=1:first_pts=0,bandpass=f=1000:width_type=h:width=200', '-ac', '1', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 });
+  const energy = [];
+  for (let i = 0; (i + 480) * 4 <= sound.length; i += 48) {
+    let e = 0;
+    for (let k = i; k < i + 480; k++) e += sound.readFloatLE(k * 4) ** 2;
+    energy.push(e);
+  }
+  const loud = Math.max(...energy) / 4;
+  return (energy.findIndex((e) => e > loud) * 48 / 48000 + 0.0075) - times[grey.findIndex((p) => p > 128)];
+}
+
+test('sound that starts late, or a picture that does, stays with the flash, with and without noise removal', { skip: noTools, timeout: 600000 }, () => {
+  const cases = [];
+  for (const ext of ['mp4', 'mkv', 'ts', 'mts']) {
+    cases.push([`late-sound.${ext}`, { lateSound: 1 }], [`late-picture.${ext}`, { latePicture: 1 }]);
+  }
+  // A second sound track, never used, that starts first.
+  for (const ext of ['ts', 'mts', 'mkv', 'mp4']) {
+    for (const by of [0.1, 0.3, 1.5]) cases.push([`other-${by * 10}.${ext}`, { otherFirst: by }]);
+  }
+  const wrong = [];
+  for (const [name, how] of cases) {
+    const clip = makeSync(name, how);
+    for (const noise of [[], ['--noise', '80']]) {
+      const out = path.join(dir, `${name.replace('.', '-')}${noise.length ? '-noise' : ''}.mp4`);
+      run([clip, ...noise, '-o', out, '--quiet']);
+      const off = offBy(out);
+      if (Math.abs(off) > 0.06) wrong.push(`${name}${noise.length ? ' --noise' : ''}: ${off.toFixed(3)}s`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('music comes in at the top of a video whose sound starts late', { skip: noTools }, () => {
+  const clip = makeSync('late-music.mp4', { lateSound: 2 });
+  const bed = makeMusic('late-bed.mp3', 10);
+  const out = path.join(dir, 'late-music-out.mp4');
+  run([clip, '--music', bed, '--no-duck', '-o', out, '--quiet']);
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', out, '-af', 'aresample=48000:async=1:first_pts=0,atrim=0.3:1.3,astats', '-f', 'null', '-'], { encoding: 'utf8' });
+  const level = Number((/RMS level dB: (-?[\d.]+)/.exec(r.stderr) || [0, -200])[1]);
+  assert.ok(level > -40, 'no music in the first second');
+});
+
+test('quiet music before the first word stays quiet, and a voice from the top is worked on as before', { skip: noTools }, () => {
+  const bed = makeMusic('intro-bed.mp3', 20);
+  const level = (file, from, to) => Number(/RMS level dB: (-?[\d.]+)/.exec(
+    spawnSync(FFMPEG, ['-hide_banner', '-nostats', '-i', file, '-af', `atrim=${from}:${to},astats`, '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1]);
+  const made = (start) => {
+    const talk = syllables(-18, 180, `gte(t,${start})*lt(t,16)`);
+    const out = path.join(dir, `intro-${start}.m4a`);
+    run([makeStereo(`intro-${start}.wav`, talk, talk, 20), '--no-enhance', '--music', bed, '--music-volume', '5', '-o', out, '--quiet']);
+    return out;
+  };
+  const late = made(6);
+  const [music, voice] = [level(late, 1, 5), level(late, 9, 15)];
+  assert.ok(music < voice - 8, `the music plays at ${music} dB, the voice at ${voice}`);
+  assert.ok(Math.abs(level(late, 6.2, 8) - voice) < 3, 'the first words are as loud as the rest');
+  assert.ok(Math.abs(level(made(0), 1, 5) - voice) < 3);
+});
+
+/* --- notes, stopping, switches, names ------------------------------------ */
+
+test('several files without --json still say their notes, and a dry run shows each command', { skip: noTools }, () => {
+  const a = makeStereo('left-a.wav', syllables(-18, 180, 'lt(mod(t,4),3)'), '0', 6);
+  const b = makeStereo('left-b.wav', syllables(-18, 200, 'lt(mod(t,4),3)'), '0', 6);
+  const real = spawnSync(process.execPath, [CLI, a, b], { encoding: 'utf8' });
+  assert.equal(real.stderr.match(/Note: The sound is only on the left channel/g).length, 2, real.stderr);
+  const dry = spawnSync(process.execPath, [CLI, a, b, '--dry-run'], { encoding: 'utf8' });
+  assert.equal(dry.stderr.match(/Note: The sound is only on the left/g).length, 2);
+  assert.equal(dry.stdout.match(/^Command$/gm).length, 2, dry.stdout);
+  assert.equal(spawnSync(process.execPath, [CLI, a, b, '--quiet', '--dry-run'], { encoding: 'utf8' }).stderr, '');
+});
+
+test('stopping a batch says what was saved, and counts it', { skip: noTools || (process.platform === 'win32' && 'no POSIX signals') }, async () => {
+  const folder = path.join(dir, 'Half');
+  fs.mkdirSync(folder);
+  ff('-f', 'lavfi', '-i', 'sine=frequency=300:duration=1', path.join(folder, 'a.wav'));
+  fs.copyFileSync(makeClip('half-long.mp4', 120), path.join(folder, 'b.mp4'));
+  const child = spawn(process.execPath, [CLI, folder, '--json', '--format', 'm4a'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  let out = '';
+  child.stdout.on('data', (c) => { if (!out) child.kill('SIGINT'); out += c; });
+  assert.equal(await new Promise((r) => child.on('close', r)), 130);
+  const all = lines(out);
+  assert.equal(all.find((l) => l.type === 'error').message, `Stopped. 1 file was saved in ${folder} (sound).`);
+  assert.equal(all[all.length - 1].results, 1);
+  assert.deepEqual(fs.readdirSync(`${folder} (sound)`), ['a-sound.m4a']);
+});
+
+test('stopping while a file is being measured ends the program that measures it', { skip: noTools || (process.platform === 'win32' && 'no pgrep') }, async () => {
+  const long = path.join(dir, 'hours.wav');
+  ff('-f', 'lavfi', '-i', 'anoisesrc=d=7200:r=8000:a=0.1', long);
+  const child = spawn(process.execPath, [CLI, long], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '';
+  child.stderr.on('data', (c) => { said += c; });
+  const measuring = () => spawnSync('pgrep', ['-P', String(child.pid), 'ffmpeg'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean).map(Number);
+  let pids = [];
+  const deadline = Date.now() + 20000;
+  while (!pids.length && Date.now() < deadline) pids = measuring();
+  assert.ok(pids.length, 'never saw it measuring');
+  child.kill('SIGTERM');
+  assert.equal(await new Promise((r) => child.on('close', r)), 143);
+  await new Promise((r) => setTimeout(r, 300));
+  const alive = pids.filter((pid) => { try { process.kill(pid, 0); return true; } catch { return false; } });
+  for (const pid of alive) process.kill(pid, 'SIGKILL');
+  assert.deepEqual(alive, [], 'its ffmpeg was still running');
+  assert.match(said, /Stopped\. Nothing was written\./);
+  fs.rmSync(long);
+});
+
+test('a switch written =false is off, and beats the job file', { skip: noTools }, () => {
+  const clip = makeClip('switches.mp4', 2);
+  const off = graphOf([clip, '--noise', '80']);
+  assert.equal(graphOf([clip, '--no-voice=false']), graphOf([clip]));
+  assert.equal(graphOf([clip, '--no-repair=false']), graphOf([clip]));
+  assert.equal(graphOf([clip, '--no-normalise=false']), graphOf([clip]));
+  assert.equal(graphOf([clip, '--no-duck=false']), graphOf([clip]), 'and asks for no music');
+  assert.equal(graphOf([clip, '--noise', '80', '--no-enhance=false']), off);
+  assert.equal(dryResult([clip, '--lossless=false']).lossless, false);
+
+  const job = path.join(dir, 'switches.json');
+  const bed = makeMusic('switches.mp3');
+  fs.writeFileSync(job, JSON.stringify({ voice: { enabled: false }, repairChannels: false, normalise: false, music: { path: bed, duck: false } }));
+  const made = graphOf([clip, '--job', job, '--no-voice=false', '--no-repair=false', '--no-normalise=false', '--no-duck=false', '--no-enhance=false']);
+  for (const part of [/acompressor/, /pan=/, /loudnorm/, /sidechaincompress/, /arnndn|highpass/]) assert.match(made, part);
+
+  const real = path.join(dir, 'really.mp4');
+  run([clip, '--dry-run=false', '--quiet=false', '--json=false', '--help=false', '--version=false', '--describe=false', '--beside=false', '-o', real]);
+  assert.ok(fs.existsSync(real), '--dry-run=false writes');
+  assert.match(refuses([clip, '--dry-run=maybe'], 'maybe'), /is a switch/);
+});
+
+test('times in a job file may be written mm:ss', { skip: noTools }, () => {
+  const clip = makeClip('times.mp4', 8);
+  const job = path.join(dir, 'times.json');
+  const bed = makeMusic('times.mp3');
+  fs.writeFileSync(job, JSON.stringify({ music: { path: bed, startAt: '0:05', offset: '0:01', fadeIn: '0:01', fadeOut: '00:02' } }));
+  const made = graphOf([clip, '--job', job]);
+  assert.match(made, /adelay=5000\|5000/);
+  assert.match(made, /atrim=start=1\.000/);
+  assert.match(made, /afade=t=in:d=1\.00,afade=t=out:st=1\.00:d=2\.00/);
+  fs.writeFileSync(job, JSON.stringify({ music: { path: bed, startAt: '0:xx' } }));
+  assert.match(refuses([clip, '--job', job], 'not a time'), /startAt.*not a time/);
+});
+
+test('a relative name with a colon is read as a file, not an address', { skip: noTools || (process.platform === 'win32' && 'no colons in names') }, () => {
+  ff('-f', 'lavfi', '-i', 'sine=frequency=300:duration=2', path.join(dir, 'take:1.wav'));
+  ff('-f', 'lavfi', '-i', 'sine=frequency=500:duration=2', path.join(dir, 'bed:2.wav'));
+  const out = run(['take:1.wav', '--music', 'bed:2.wav', '--quiet'], { cwd: dir }).trim();
+  assert.equal(out, path.join(fs.realpathSync(dir), 'take:1-sound.m4a'));
+});
+
+test('a folder run says how many files it passed over as its own results', { skip: noTools }, () => {
+  const folder = path.join(dir, 'Mine');
+  fs.mkdirSync(path.join(folder, 'x (sound)'), { recursive: true });
+  for (const name of ['a.wav', 'mysong-sound.wav', path.join('x (sound)', 'b.wav')]) {
+    ff('-f', 'lavfi', '-i', 'sine=frequency=300:duration=1', path.join(folder, name));
+  }
+  const all = lines(run([folder, '--dry-run', '--json']));
+  const skips = all.filter((l) => l.type === 'skip');
+  assert.deepEqual(skips.map((l) => path.basename(l.input)).sort(), ['b.wav', 'mysong-sound.wav']);
+  assert.equal(skips[0].reason, 'own-result');
+  assert.equal(all[all.length - 1].skipped, 2);
+  const text = spawnSync(process.execPath, [CLI, folder, '--dry-run'], { encoding: 'utf8' });
+  assert.equal(text.stderr.match(/Passed over 2 files/g).length, 1, text.stderr);
+  fs.rmSync(path.join(folder, 'a.wav'));
+  assert.match(refuses([folder], 'only its own'), /no videos or sound files.*Passed over 2 files/);
+});
+
+test('a folder is searched for camcorder and phone videos too', { skip: noTools }, () => {
+  const folder = path.join(dir, 'Camera');
+  fs.mkdirSync(folder);
+  for (const name of ['a.mts', 'b.m2ts', 'c.ts', 'd.3gp']) {
+    ff('-f', 'lavfi', '-i', 'color=size=176x144:rate=25:duration=1', '-f', 'lavfi', '-i', 'sine=duration=1:sample_rate=48000', '-c:v', 'mpeg4', '-c:a', 'aac', '-shortest', path.join(folder, name));
+  }
+  fs.writeFileSync(path.join(folder, 'program.ts'), 'export const a = 1;\n');
+  const results = lines(run([folder, '--dry-run', '--json'])).filter((l) => l.type === 'result');
+  assert.deepEqual(results.map((l) => path.basename(l.input)), ['a.mts', 'b.m2ts', 'c.ts', 'd.3gp']);
 });

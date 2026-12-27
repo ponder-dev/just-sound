@@ -629,6 +629,27 @@ function outputFor(job, exists) {
   return outputPath(j.video, out.dir, shape.ext, exists, inputPaths(j));
 }
 
+// ---------- folders ----------
+
+/** What a folder run says it passed over; the window and the command line add how to take one. */
+function passedOverNote(n) {
+  return planWords.tn(n, 'Passed over {n} file named like Just Sound\'s own results ("name-sound", or inside a "folder (sound)").', 'Passed over {n} files named like Just Sound\'s own results ("name-sound", or inside a "folder (sound)").');
+}
+
+// ---------- times ----------
+
+/**
+ * A time as a person writes it, 90, 1.5, 1:30 or 1:02:03, for the command line and the window:
+ * { seconds }, or { error } naming the option or box it was written in.
+ */
+function readTime(name, text) {
+  const written = String(text).trim();
+  if (written.startsWith('-')) return { error: planWords.t('{name} {text}: a time cannot be negative. Use seconds, mm:ss or hh:mm:ss.', { name, text }) };
+  const parts = written.split(':');
+  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return { error: planWords.t('{name} {text}: not a time. Use seconds, mm:ss or hh:mm:ss.', { name, text }) };
+  return { seconds: parts.reduce((total, p) => total * 60 + Number(p), 0) };
+}
+
 // ---------- validation ----------
 
 /**
@@ -763,6 +784,13 @@ function validate(job, measurements) {
       }
     }
 
+    if (music.duck === false && m.voiceVeryQuiet) {
+      problems.push({
+        level: 'warning',
+        message: planWords.t('The voice is very quiet and the music is not ducked under it, so it may be hard to hear. Turn the music down, or duck it under the speech.'),
+      });
+    }
+
     if (music.duck && m.hasAudio === false) {
       problems.push({
         level: 'warning',
@@ -834,6 +862,8 @@ const soundPlan = {
   settleOutput,
   nameExtension,
   validate,
+  passedOverNote,
+  readTime,
   formatLabel,
   useWords,
   words,

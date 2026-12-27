@@ -25,6 +25,10 @@ audio { display: none; }
 #noise-field label, #format-row label { flex: none; white-space: nowrap; }
 #format-row select { min-width: 0; flex: 1; }
 
+/* The music settings, shown only while their box is ticked. */
+.reveal-group > .reveal-body { display: none; margin: var(--space-3) 0 0 26px; padding-left: var(--space-3); border-left: 2px solid var(--line); }
+.reveal-group.open > .reveal-body { display: block; animation: k-rise var(--rise) var(--ease) both; }
+
 /* Inside the music group, each part sits a little apart from the one before. */
 #music-fields > * + * { margin-top: var(--space-3); }
 #music-fields > .hint { margin-top: var(--space-2); }
@@ -87,3 +91,9 @@ main input, main select, main textarea, main button:not(.k-action) { scroll-marg
 #file-tile { margin-right: var(--space-3); }
 .item-row { display: flex; align-items: center; gap: var(--space-3); }
 #music-name { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* A timing box takes 1:30 as well as seconds, so it is a text box; the arrows are a number box's own, laid over its end. */
+.time-box { position: relative; width: 96px; }
+.time-step { position: absolute; top: 4px; bottom: 4px; right: 4px; width: 16px; padding: 0; border: 0; background: transparent; color: transparent; }
+.time-step::selection { background: transparent; }
+.time-box:hover .time-step::-webkit-inner-spin-button, .time-box:focus-within .time-step::-webkit-inner-spin-button { opacity: 1; }

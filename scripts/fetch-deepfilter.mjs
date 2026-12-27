@@ -25,7 +25,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { download, hashFile } from './fetch-cache.mjs';
+import { download, hashFile } from './kit/fetch-cache.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const vendor = path.join(here, '..', 'vendor', 'ffmpeg');

@@ -215,7 +215,7 @@ asked of ffmpeg.
 
 ## Licence
 
-Built with kit 1.5.0, the parts every Just tool shares (the start screen, the
+Built with kit 1.9.0, the parts every Just tool shares (the start screen, the
 run, the footer, the folder intake), from PonderDev's shared kit. The app's
 licences page and `justsound --describe` (`"kit"`) say the same.
 

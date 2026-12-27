@@ -2,15 +2,15 @@
   "_about": {
     "language": "French",
     "machine": true,
-    "date": "2026-12-22",
-    "run": 131,
+    "date": "2026-12-26",
+    "run": 162,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
   "{format} cannot hold FLAC, so the sound is written as ALAC, which also loses nothing.": "Le format {format} n'accepte pas le FLAC : le son est donc enregistré en ALAC, lui aussi sans perte.",
   "{n} file saved next to its original|{n} files saved next to their originals": {
     "one": "{n} fichier enregistré à côté de son original",
-    "many": "{n} de fichiers enregistrés à côté de leurs originaux",
+    "many": "{n} fichiers enregistrés à côté de leurs originaux",
     "other": "{n} fichiers enregistrés à côté de leurs originaux"
   },
   "{n} file with room noise taken out|{n} files with room noise taken out": {
@@ -18,11 +18,12 @@
     "many": "{n} fichiers débarrassés du bruit ambiant",
     "other": "{n} fichiers débarrassés du bruit ambiant"
   },
+  "{name} {text}: a time cannot be negative. Use seconds, mm:ss or hh:mm:ss.": "{name} {text} : un temps ne peut pas être négatif. Utilisez des secondes, mm:ss ou hh:mm:ss.",
+  "{name} {text}: not a time. Use seconds, mm:ss or hh:mm:ss.": "{name} {text} : ce n'est pas un temps valide. Utilisez des secondes, mm:ss ou hh:mm:ss.",
   "{name} could not be read as a video or sound file: {reason}": "Impossible de lire {name} comme fichier vidéo ou audio : {reason}",
   "{name} could not be read as a video or sound file: it holds text, not a picture or sound.": "Impossible de lire {name} comme fichier vidéo ou audio : il contient du texte, pas d'image ni de son.",
   "{name} could not be read as a video or sound file.": "Impossible de lire {name} comme fichier vidéo ou audio.",
   "{name} is a picture, not a video or sound file.": "{name} est une image, pas un fichier vidéo ou audio.",
-  "{name} is empty: it has no video or sound in it.": "{name} est vide : il ne contient ni vidéo ni son.",
   "{name} is empty: there is nothing in the file to read. It may be a download that did not finish.": "{name} est vide : le fichier ne contient rien à lire. Son téléchargement n'est peut-être pas allé jusqu'au bout.",
   "{name} is named as a {ext} file but the job writes {written}. Pick one.": "{name} porte l'extension d'un fichier {ext}, mais le traitement écrit un fichier {written}. Choisissez l'un ou l'autre.",
   "{name}: {text}": "{name} : {text}",
@@ -36,7 +37,6 @@
   "A preview could not be made: {why}": "Impossible de créer un aperçu : {why}",
   "A video or a sound file, or several, or a folder of them. They are only ever read, and each finished file is written under a new name": "Une vidéo ou un fichier audio, ou plusieurs, ou un dossier qui en contient. Ils sont seulement lus, et chaque fichier terminé est enregistré sous un nouveau nom",
   "ALAC": "ALAC",
-  "Audio": "Audio",
   "Boxy mids down, consonants up, and a deesser riding with them so it does not turn harsh.": "Médiums creux atténués, consonnes renforcées, et un de-esser qui suit pour que la voix ne devienne pas agressive.",
   "Choose a music bed": "Choisir un fond musical",
   "Choose a music file": "Choisir un fichier musical",
@@ -85,6 +85,11 @@
   "Nothing was found to repair: either both channels are carrying sound or there is only one, as in a mono recording.": "Rien à réparer : soit les deux canaux portent du son, soit il n'y en a qu'un, comme dans un enregistrement mono.",
   "Nowhere to put the sound": "Aucun emplacement pour le son",
   "Otherwise they go in a new folder beside it, {name} (sound), and the folder itself is left as it is.": "Sinon, ils vont dans un nouveau dossier à côté, {name} (sound), et le dossier lui-même n'est pas modifié.",
+  "Passed over {n} file named like Just Sound's own results (\"name-sound\", or inside a \"folder (sound)\").|Passed over {n} files named like Just Sound's own results (\"name-sound\", or inside a \"folder (sound)\").": {
+    "one": "{n} fichier ignoré, car nommé comme les résultats de Just Sound (« nom-sound », ou dans un « dossier (sound) »).",
+    "many": "{n} fichiers ignorés, car nommés comme les résultats de Just Sound (« nom-sound », ou dans un « dossier (sound) »).",
+    "other": "{n} fichiers ignorés, car nommés comme les résultats de Just Sound (« nom-sound », ou dans un « dossier (sound) »)."
+  },
   "Put music under it": "Ajouter une musique de fond",
   "Reading the voice": "Analyse de la voix",
   "Remember my choice": "Mémoriser mon choix",
@@ -95,12 +100,12 @@
   "Same as the file: {format}": "Identique au fichier : {format}",
   "Saved {n} file in {count} new folders|Saved {n} files in {count} new folders": {
     "one": "{n} fichier enregistré dans {count} nouveaux dossiers",
-    "many": "{n} de fichiers enregistrés dans {count} nouveaux dossiers",
+    "many": "{n} fichiers enregistrés dans {count} nouveaux dossiers",
     "other": "{n} fichiers enregistrés dans {count} nouveaux dossiers"
   },
   "Saved {n} file next to the original in {folder}|Saved {n} files next to the originals in {folder}": {
     "one": "{n} fichier enregistré à côté de l'original dans {folder}",
-    "many": "{n} de fichiers enregistrés à côté des originaux dans {folder}",
+    "many": "{n} fichiers enregistrés à côté des originaux dans {folder}",
     "other": "{n} fichiers enregistrés à côté des originaux dans {folder}"
   },
   "Saved as {name} in {folder}": "Enregistré sous {name} dans {folder}",
@@ -128,7 +133,7 @@
   "The extra cleanup finished without producing a file": "Le nettoyage avancé s'est terminé sans produire de fichier",
   "The file could not be worked on. The list says why.|None of the {n} files could be worked on. The list says why for each.": {
     "one": "Le fichier n'a pas pu être traité. La liste indique pourquoi.",
-    "many": "Aucun des {n} de fichiers n'a pu être traité. La liste indique pourquoi pour chacun.",
+    "many": "Aucun des {n} fichiers n'a pu être traité. La liste indique pourquoi pour chacun.",
     "other": "Aucun des {n} fichiers n'a pu être traité. La liste indique pourquoi pour chacun."
   },
   "The hum setting has to be auto, 50, 60 or off.": "Le réglage du bourdonnement doit être auto, 50, 60 ou off.",
@@ -160,6 +165,7 @@
   "The sound on its own, with the picture left out. Useful for a podcast, or for piping into something that only wants audio.": "Le son seul, sans l'image. Pratique pour un podcast ou pour un outil qui n'accepte que l'audio.",
   "The sound was kept lossless, written as {codec}.": "Le son a été conservé sans perte, enregistré en {codec}.",
   "The video has not been measured: its length could not be read, so there is nothing to time the music against. Check that the file plays, then try again": "La vidéo n'a pas pu être mesurée : sa durée est illisible, il n'y a donc rien sur quoi caler la musique. Vérifiez que le fichier se lit, puis réessayez",
+  "The voice is very quiet and the music is not ducked under it, so it may be hard to hear. Turn the music down, or duck it under the speech.": "La voix est très faible et la musique n'est pas atténuée dessous : elle risque d'être difficile à entendre. Baissez la musique, ou atténuez-la sous la voix.",
   "There are no videos or sound files in {label}.": "Aucune vidéo ni aucun fichier audio dans {label}.",
   "There is already a file with that name, and Just Sound never writes over one. Pick another name.": "Un fichier porte déjà ce nom, et Just Sound n'écrase jamais de fichier. Choisissez un autre nom.",
   "There is mains hum at {hz} Hz, so it is taken out.": "Un bourdonnement secteur à {hz} Hz est présent : il est donc supprimé.",
@@ -172,7 +178,8 @@
   "There is no video to work on": "Aucune vidéo à traiter",
   "There is no video to work on yet": "Aucune vidéo à traiter pour l'instant",
   "There is no video to work on yet.": "Aucune vidéo à traiter pour l'instant.",
-  "Timing, in seconds": "Minutage, en secondes",
+  "Timing, in seconds or as 1:30": "Minutage, en secondes ou sous la forme 1:30",
+  "To work on one, choose the file itself.": "Pour en traiter un, choisissez le fichier lui-même.",
   "Video and sound": "Vidéo et audio",
   "Voice": "Voix",
   "Warmth": "Chaleur",

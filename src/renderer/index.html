@@ -131,7 +131,7 @@
     </section>
 
     <section class="k-section cols" id="panel-music" hidden>
-      <div class="k-field k-reveal full" id="music-field">
+      <div class="k-field reveal-group full" id="music-field">
         <label class="k-check">
           <input type="checkbox" id="music-on">
           <span data-t>Put music under it</span>
@@ -163,16 +163,16 @@
           <p class="hint" data-t>A bed that does not get out of the way is the single
             most common reason a video sounds amateurish.</p>
 
-          <p class="k-label" data-t>Timing, in seconds</p>
+          <p class="k-label" data-t>Timing, in seconds or as 1:30</p>
           <div class="k-numbers">
             <label><span data-t>Comes in at</span>
-              <input type="number" id="start-at" class="k-input k-number" min="0" step="0.5" value="0">
+              <span class="time-box"><input type="text" id="start-at" class="k-input k-number" value="0"><input type="number" class="time-step" min="0" step="0.5" tabindex="-1" aria-hidden="true"></span>
             </label>
             <label><span data-t>Fade in</span>
-              <input type="number" id="fade-in" class="k-input k-number" min="0" step="0.5" value="0">
+              <span class="time-box"><input type="text" id="fade-in" class="k-input k-number" value="0"><input type="number" class="time-step" min="0" step="0.5" tabindex="-1" aria-hidden="true"></span>
             </label>
             <label><span data-t>Fade out</span>
-              <input type="number" id="fade-out" class="k-input k-number" min="0" step="0.5" value="0">
+              <span class="time-box"><input type="text" id="fade-out" class="k-input k-number" value="0"><input type="number" class="time-step" min="0" step="0.5" tabindex="-1" aria-hidden="true"></span>
             </label>
           </div>
           </div>

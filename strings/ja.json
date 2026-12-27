@@ -2,8 +2,8 @@
   "_about": {
     "language": "Japanese",
     "machine": true,
-    "date": "2026-12-22",
-    "run": 131,
+    "date": "2026-12-26",
+    "run": 162,
     "glossary": 2,
     "note": "Machine translated, checked back by a second reading. Corrections welcome."
   },
@@ -14,11 +14,12 @@
   "{n} file with room noise taken out|{n} files with room noise taken out": {
     "other": "{n}件のファイルで部屋のノイズを除去"
   },
+  "{name} {text}: a time cannot be negative. Use seconds, mm:ss or hh:mm:ss.": "{name} {text}：時間に負の値は使えません。秒数、mm:ss、hh:mm:ssのいずれかで入力してください。",
+  "{name} {text}: not a time. Use seconds, mm:ss or hh:mm:ss.": "{name} {text}：時間として認識できません。秒数、mm:ss、hh:mm:ssのいずれかで入力してください。",
   "{name} could not be read as a video or sound file: {reason}": "{name}を動画または音声ファイルとして読み込めませんでした：{reason}",
   "{name} could not be read as a video or sound file: it holds text, not a picture or sound.": "{name}を動画または音声ファイルとして読み込めませんでした：中身はテキストで、映像や音声ではありません。",
   "{name} could not be read as a video or sound file.": "{name}を動画または音声ファイルとして読み込めませんでした。",
   "{name} is a picture, not a video or sound file.": "{name}は画像です。動画や音声ファイルではありません。",
-  "{name} is empty: it has no video or sound in it.": "{name}は空です：映像も音声も入っていません。",
   "{name} is empty: there is nothing in the file to read. It may be a download that did not finish.": "{name}は空です：ファイルに読み込める内容がありません。ダウンロードが途中で終わった可能性があります。",
   "{name} is named as a {ext} file but the job writes {written}. Pick one.": "{name}は{ext}ファイルの名前ですが、書き出す形式は{written}です。どちらかに揃えてください。",
   "{name}: {text}": "{name}：{text}",
@@ -32,7 +33,6 @@
   "A preview could not be made: {why}": "プレビューを作成できませんでした：{why}",
   "A video or a sound file, or several, or a folder of them. They are only ever read, and each finished file is written under a new name": "動画または音声ファイル（複数可）、またはそれらの入ったフォルダ。読み込むだけで変更はせず、完成したファイルはそれぞれ新しい名前で書き出します",
   "ALAC": "ALAC",
-  "Audio": "音声",
   "Boxy mids down, consonants up, and a deesser riding with them so it does not turn harsh.": "こもった中音域を抑えて子音を立たせ、ディエッサーで耳障りにならないようにします。",
   "Choose a music bed": "BGMを選択",
   "Choose a music file": "音楽ファイルを選択",
@@ -81,6 +81,9 @@
   "Nothing was found to repair: either both channels are carrying sound or there is only one, as in a mono recording.": "修復するものは見つかりませんでした：両方のチャンネルに音が入っているか、モノラル録音のようにチャンネルが1つしかありません。",
   "Nowhere to put the sound": "音声の保存先がありません",
   "Otherwise they go in a new folder beside it, {name} (sound), and the folder itself is left as it is.": "それ以外の場合は、隣に新しいフォルダ「{name} (sound)」を作って保存し、元のフォルダはそのままにします。",
+  "Passed over {n} file named like Just Sound's own results (\"name-sound\", or inside a \"folder (sound)\").|Passed over {n} files named like Just Sound's own results (\"name-sound\", or inside a \"folder (sound)\").": {
+    "other": "ファイル{n}件をスキップしました。Just Soundで書き出したファイルと同じ形式の名前（「name-sound」）か、「folder (sound)」のようなフォルダ内にあるためです。"
+  },
   "Put music under it": "BGMを入れる",
   "Reading the voice": "声を解析しています",
   "Remember my choice": "この選択を記憶する",
@@ -148,6 +151,7 @@
   "The sound on its own, with the picture left out. Useful for a podcast, or for piping into something that only wants audio.": "映像を除いた音声だけ。ポッドキャストや、音声だけを使うほかのツールに渡すときに便利です。",
   "The sound was kept lossless, written as {codec}.": "音声はロスレスのまま{codec}で書き出しました。",
   "The video has not been measured: its length could not be read, so there is nothing to time the music against. Check that the file plays, then try again": "動画の長さを測れませんでした：長さを読み取れないため、BGMのタイミングを合わせられません。ファイルが再生できるか確認してから、もう一度お試しください",
+  "The voice is very quiet and the music is not ducked under it, so it may be hard to hear. Turn the music down, or duck it under the speech.": "声がとても小さく、話し声の間も音楽の音量が下がらないため、声が聞き取りにくいかもしれません。音楽の音量を下げるか、「話し声の間は音量を下げる」をオンにしてください。",
   "There are no videos or sound files in {label}.": "{label}には動画や音声ファイルがありません。",
   "There is already a file with that name, and Just Sound never writes over one. Pick another name.": "その名前のファイルはすでにあり、Just Soundは上書きしません。別の名前を付けてください。",
   "There is mains hum at {hz} Hz, so it is taken out.": "{hz} Hzの電源ハムノイズがあるため、除去します。",
@@ -160,7 +164,8 @@
   "There is no video to work on": "処理する動画がありません",
   "There is no video to work on yet": "処理する動画がまだありません",
   "There is no video to work on yet.": "処理する動画がまだありません。",
-  "Timing, in seconds": "タイミング（秒）",
+  "Timing, in seconds or as 1:30": "タイミング（秒数、または1:30の形式）",
+  "To work on one, choose the file itself.": "処理したい場合は、そのファイルを直接選択してください。",
   "Video and sound": "動画と音声",
   "Voice": "ボイス",
   "Warmth": "温かみ",

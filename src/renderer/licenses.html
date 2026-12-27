@@ -7,7 +7,7 @@
 </head>
 <body class="k-doc">
 <h1>Licences and credits</h1>
-<p>Built with the PonderDev kit 1.5.0, the parts every Just tool shares.</p>
+<p>Built with the PonderDev kit 1.9.0, the parts every Just tool shares.</p>
 <pre class="notices"># Third party notices
 
 Just Sound is built on other people's work. This file records what it carries,
@@ -66,7 +66,7 @@ authoritative answer for your copy:
 ./vendor/ffmpeg/ffmpeg-darwin-arm64 -version
 ```
 
-`scripts/fetch-ffmpeg.mjs` is what downloads them, and it is the complete
+`scripts/kit/fetch-ffmpeg.mjs` is what downloads them, and it is the complete
 record of where they came from. It fetches every build, on every platform, from
 unchanged copies of the publishers' files kept in this project's own releases
 (github.com/ponder-dev/ffmpeg-builds), refuses any file whose SHA-256 is not
@@ -82,7 +82,7 @@ then be told to go and install a video encoder.
 
 ### The nonfree check
 
-`scripts/fetch-ffmpeg.mjs` refuses any build configured `--enable-nonfree`, or
+`scripts/kit/fetch-ffmpeg.mjs` refuses any build configured `--enable-nonfree`, or
 any build carrying the string `nonfree and unredistributable` that such a build
 prints about itself. A nonfree build combines FFmpeg with code whose terms
 cannot be combined with the GPL, and the result may not be redistributed by
@@ -262,7 +262,7 @@ and Just Sound meets them like this:
    filename and the app uses it instead. The same is true of `deep-filter`.
 5. **Relinking the LGPL parts.** Moot for these builds: they are configured
    `--enable-gpl` and are GPL as a whole rather than LGPL.
-6. **Provenance.** `scripts/fetch-ffmpeg.mjs` records exactly where every
+6. **Provenance.** `scripts/kit/fetch-ffmpeg.mjs` records exactly where every
    binary came from, pins what can be pinned to a SHA-256, refuses rather than
    installs on a mismatch, and asks every binary how it was built before
    allowing it to stay.

@@ -47,6 +47,9 @@ const job = (over = {}) => ({
 // name so the tests that are about something else stay readable.
 const CHAIN = plan.voiceChain();
 const NORM = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo';
+// The file's own sound is counted from where the file starts, so late sound
+// keeps its place.
+const START = 'aresample=async=1:first_pts=0';
 const LOUDNORM = 'loudnorm=I=-14:TP=-1.5:LRA=11';
 const DUCK = 'sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400:makeup=1';
 
@@ -66,7 +69,7 @@ test('one video, nothing else asked for, is the whole command', () => {
     '-hide_banner', '-nostats', '-progress', 'pipe:1', '-y',
     '-i', VIDEO,
     '-filter_complex', [
-      `[0:a]${CHAIN},${NORM}[voice]`,
+      `[0:a]${START},${CHAIN},${NORM}[voice]`,
       `[voice]${LOUDNORM},aresample=48000[aout]`,
     ].join(';'),
     '-map', '0:v:0', '-map', '[aout]',
@@ -101,7 +104,7 @@ test('the voice chain runs at whatever the sliders say', () => {
     measured()
   );
   assert.equal(graph(loud)[0],
-    '[0:a]highpass=f=85,equalizer=f=160:t=q:w=1.1:g=3.50,' +
+    `[0:a]${START},highpass=f=85,equalizer=f=160:t=q:w=1.1:g=3.50,` +
     'equalizer=f=300:t=q:w=1.2:g=-3.50,equalizer=f=3200:t=q:w=1.5:g=4.50,' +
     'deesser=i=0.60,acompressor=threshold=-26.0dB:ratio=5.50:attack=15:release=250:makeup=3.00,' +
     `alimiter=limit=0.95:level=0,${NORM}[voice]`);
@@ -110,7 +113,7 @@ test('the voice chain runs at whatever the sliders say', () => {
     job({ voice: { clarity: 0, evenness: 0, warmth: 0 } }),
     measured()
   );
-  assert.equal(graph(bare)[0], `[0:a]highpass=f=85,alimiter=limit=0.95:level=0,${NORM}[voice]`);
+  assert.equal(graph(bare)[0], `[0:a]${START},highpass=f=85,alimiter=limit=0.95:level=0,${NORM}[voice]`);
 });
 
 test('the voice chain turned off leaves the sound alone', () => {
@@ -118,7 +121,7 @@ test('the voice chain turned off leaves the sound alone', () => {
 
   // Not a chain set to neutral values: no chain at all. The only thing left is
   // the rate and layout every mix downstream depends on.
-  assert.equal(graph(built)[0], `[0:a]${NORM}[voice]`);
+  assert.equal(graph(built)[0], `[0:a]${START},${NORM}[voice]`);
   assert.equal(built.filter.includes('highpass'), false);
   assert.equal(built.filter.includes('alimiter'), false);
 });
@@ -131,7 +134,7 @@ test('turning the chain off still repairs a one sided recording', () => {
     job({ voice: { enabled: false } }),
     measured({ channelFix: 'left' })
   );
-  assert.equal(graph(built)[0], `[0:a]pan=stereo|c0=c0|c1=c0,${NORM}[voice]`);
+  assert.equal(graph(built)[0], `[0:a]${START},pan=stereo|c0=c0|c1=c0,${NORM}[voice]`);
 });
 
 // ---------- one sided recordings ----------
@@ -141,14 +144,14 @@ test('a mic recorded to one side only is promoted to both', () => {
     const built = engine.buildProcess(job(), measured({ channelFix: fix }));
     // Before anything else touches the sound, because it is repairing the
     // recording rather than treating it.
-    assert.equal(graph(built)[0], `[0:a]pan=stereo|${pan},${CHAIN},${NORM}[voice]`, fix);
+    assert.equal(graph(built)[0], `[0:a]${START},pan=stereo|${pan},${CHAIN},${NORM}[voice]`, fix);
   }
 });
 
 test('a recording with both sides live is left as it is', () => {
   const built = engine.buildProcess(job(), measured({ channelFix: null }));
   assert.equal(built.filter.includes('pan=stereo'), false);
-  assert.equal(graph(built)[0], `[0:a]${CHAIN},${NORM}[voice]`);
+  assert.equal(graph(built)[0], `[0:a]${START},${CHAIN},${NORM}[voice]`);
 });
 
 test('the repair can be turned off', () => {
@@ -191,7 +194,7 @@ test('the loudness line is the one the sibling app uses', () => {
 
 test('loudness off maps the assembled sound straight out', () => {
   const built = engine.buildProcess(job({ normalise: false }), measured());
-  assert.deepEqual(graph(built), [`[0:a]${CHAIN},${NORM}[voice]`]);
+  assert.deepEqual(graph(built), [`[0:a]${START},${CHAIN},${NORM}[voice]`]);
   assert.equal(built.args[built.args.lastIndexOf('-map') + 1], '[voice]');
 });
 
@@ -210,7 +213,7 @@ test('a plain music bed sits under the voice and ducks', () => {
   const built = engine.buildProcess(job({ music: { path: '/m/bed.mp3' } }), measured());
 
   assert.deepEqual(graph(built), [
-    `[0:a]${CHAIN},${NORM}[voice]`,
+    `[0:a]${START},${CHAIN},${NORM}[voice]`,
     `[1:a]${NORM},atrim=start=0.000:end=60.000,asetpts=PTS-STARTPTS,` +
     'volume=0.300,apad=whole_dur=60.000[bed]',
     '[voice]asplit[vmix][vkey]',
@@ -260,7 +263,7 @@ test('ducking turned off mixes the two together untouched', () => {
   );
 
   assert.deepEqual(graph(built), [
-    `[0:a]${CHAIN},${NORM}[voice]`,
+    `[0:a]${START},${CHAIN},${NORM}[voice]`,
     `[1:a]${NORM},atrim=start=0.000:end=60.000,asetpts=PTS-STARTPTS,` +
     'volume=0.300,apad=whole_dur=60.000[bed]',
     '[voice][bed]amix=inputs=2:duration=first:normalize=0[mixed]',
@@ -440,7 +443,7 @@ test('without the cleanup pass the graph is ffmpeg and nothing else', () => {
   // This is the claim the whole optional dependency rests on: every feature
   // works with one -i and one filter graph.
   assert.deepEqual(built.args.filter((a, i, all) => all[i - 1] === '-i'), [VIDEO]);
-  assert.equal(graph(built)[0], `[0:a]${CHAIN},${NORM}[voice]`);
+  assert.equal(graph(built)[0], `[0:a]${START},${CHAIN},${NORM}[voice]`);
 });
 
 // ---------- room noise without the extra program ----------
@@ -450,9 +453,9 @@ const noisy = (noise) => job({ voice: { enabled: true, enhance: true, ...plan.DE
 
 test('the built-in noise filter comes first in the voice chain at 0, the default and 100, and 0 leaves it out', () => {
   const at = (n) => graph(engine.buildProcess(noisy(n), measured(), { noiseModel: MODEL }))[0];
-  assert.equal(at(0), `[0:a]${CHAIN},${NORM}[voice]`);
-  assert.equal(at(80), `[0:a]arnndn=m=${plan.filterPath(MODEL)}:mix=0.80,${CHAIN},${NORM}[voice]`);
-  assert.equal(at(100), `[0:a]arnndn=m=${plan.filterPath(MODEL)}:mix=1.00,${CHAIN},${NORM}[voice]`);
+  assert.equal(at(0), `[0:a]${START},${CHAIN},${NORM}[voice]`);
+  assert.equal(at(80), `[0:a]${START},arnndn=m=${plan.filterPath(MODEL)}:mix=0.80,${CHAIN},${NORM}[voice]`);
+  assert.equal(at(100), `[0:a]${START},arnndn=m=${plan.filterPath(MODEL)}:mix=1.00,${CHAIN},${NORM}[voice]`);
 });
 
 test('without deep-filter the filter is built in; with its cleaned file it is not added twice', () => {
@@ -637,6 +640,35 @@ test('a cancelled preview leaves no file and no work folder', {
   }
 });
 
+test('a cancel during the measuring ends the program that measures, and is a cancel', {
+  skip: !FFMPEG,
+}, async () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'js measure '));
+  try {
+    const file = path.join(dir, 'a.wav');
+    require('node:child_process').execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', 'sine=r=8000:d=5', '-ac', '2', file]);
+    const j = { video: file, voice: {}, music: null, output: {} };
+    const bins = { ffmpeg: FFMPEG, ffprobe: FFPROBE };
+    assert.equal((await engine.probe(bins, j, engine.control())).hasAudio, true, 'a handle nobody cancels changes nothing');
+    // Once while the file is looked at, once while its sound is measured.
+    for (const bin of [FFPROBE, FFMPEG]) {
+      const ctl = engine.control();
+      let ended = null;
+      const probing = engine.probe(bins, j, ctl);
+      const watch = (async () => {
+        while (!ctl.child || ctl.child.spawnfile !== bin) await new Promise((r) => setImmediate(r));
+        ctl.child.once('exit', (code, signal) => { ended = signal; });
+        ctl.cancel();
+      })();
+      await assert.rejects(probing, (err) => err.cancelled === true);
+      await watch;
+      assert.equal(ended, 'SIGTERM', `${path.basename(bin)} was ended, not waited for`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a cancelled run is still cancelled, not caught by the fallback', async () => {
   const ctl = engine.control();
   ctl.cancelled = true;
@@ -674,7 +706,7 @@ test('the cleaned file is not repaired twice over', () => {
   // And the extract really does carry it.
   const extract = engine.buildVoiceExtract(job(), measured({ channelFix: 'left' }), '/tmp/work/voice.wav');
   assert.equal(extract.args.includes('-af'), true);
-  assert.equal(extract.args[extract.args.indexOf('-af') + 1], 'pan=stereo|c0=c0|c1=c0');
+  assert.equal(extract.args[extract.args.indexOf('-af') + 1], `${START},pan=stereo|c0=c0|c1=c0`);
 });
 
 test('the cleanup pass changes nothing else about the graph', () => {
@@ -697,9 +729,12 @@ test('the voice is extracted in the one shape the cleanup pass reads', () => {
     // -map 0:a:0 rather than letting ffmpeg choose, so a second ambient track
     // cannot change which voice gets cleaned up.
     '-vn', '-map', '0:a:0',
+    '-af', START,
     '-ar', '48000', '-ac', '2',
     '-c:a', 'pcm_s16le', '-f', 'wav',
     '/tmp/work/voice.wav',
+    // The picture, copied to nowhere, so a .ts is timed from where it starts.
+    '-map', '0:V:0', '-c', 'copy', '-f', 'null', '-',
   ]);
   assert.equal(built.durationSec, 60);
 });
@@ -951,7 +986,7 @@ test('the engine writes an extensionless name with the extension added, and refu
   try {
     // A stand in for ffmpeg that writes whatever file it is last told to.
     const stub = path.join(dir, 'ffmpeg');
-    fs.writeFileSync(stub, `#!/usr/bin/env node\nrequire('fs').writeFileSync(process.argv[process.argv.length - 1], 'x');\n`, { mode: 0o755 });
+    fs.writeFileSync(stub, `#!/usr/bin/env node\nconst out = process.argv[process.argv.length - 1];\nif (out !== '-') require('fs').writeFileSync(out, 'x');\n`, { mode: 0o755 });
     const j = job({ voice: { enabled: false } });
     const m = measured();
     const res = await engine.process({ ffmpeg: stub }, j, m, { out: path.join(dir, 'talk-music') });
@@ -977,7 +1012,7 @@ test('the result says what actually ran: the built-in filter, or nothing when th
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'js-ran-'));
   try {
     const stub = path.join(dir, 'ffmpeg');
-    fs.writeFileSync(stub, `#!/usr/bin/env node\nrequire('fs').writeFileSync(process.argv[process.argv.length - 1], 'x');\n`, { mode: 0o755 });
+    fs.writeFileSync(stub, `#!/usr/bin/env node\nconst out = process.argv[process.argv.length - 1];\nif (out !== '-') require('fs').writeFileSync(out, 'x');\n`, { mode: 0o755 });
     const music = { path: '/m/bed.mp3' };
     const withSound = await engine.process({ ffmpeg: stub, noiseModel: MODEL }, { ...noisy(80), music }, measured({ music: { duration: 30, hasAudio: true } }), { out: path.join(dir, 'a.mp4') });
     assert.deepEqual([withSound.enhanced, withSound.engine], [true, 'built-in']);
@@ -1008,4 +1043,12 @@ test('a job that cannot be built fails before the slow cleanup pass runs', async
     engine.process({ ffmpeg: '/nonexistent/ffmpeg', deepFilter: '/nonexistent/df' }, j,
       measured({ duration: 0, hasEnhancer: true }), { out: '/tmp/never-written-sound.mp4' }),
     /its length could not be read/);
+});
+
+test('the cleanup runs on a .ts too: the video\'s own sound is read to nowhere so the file is timed from its start', () => {
+  const built = engine.buildProcess(job(), measured(), { enhancedAudio: '/tmp/work/voice.wav' });
+  const at = built.args.indexOf('-filter_complex');
+  assert.deepEqual(built.args.slice(at - 7, at), ['-map', '0:a:0', '-c', 'copy', '-f', 'null', '-']);
+  // A file with no picture has nothing to time the picture by.
+  assert.equal(engine.buildVoiceExtract(job(), measured({ hasVideo: false }), '/tmp/work/voice.wav').args.includes('null'), false);
 });

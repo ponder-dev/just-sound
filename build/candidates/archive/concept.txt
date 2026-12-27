@@ -65,6 +65,6 @@ WHAT THE CHOSEN LANE THEN NEEDED, all after selection, all measured
   the strip. strip() had also silently forked into a fourth copy. All fixed in all
   four, checksums re-converged.
 
-Generators kept: make-icon.candidates.mjs is the three rejected attempts a, b and c.
+Generators, in this repository's history (scripts/, before kit 1.9.0): make-icon.candidates.mjs is the three rejected attempts a, b and c.
 The other two lanes' generators are /tmp only and are gone; their renders and notes
 are here.

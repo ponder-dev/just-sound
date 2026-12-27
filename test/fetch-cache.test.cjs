@@ -51,7 +51,7 @@ function sandbox() {
 }
 
 let mod;
-const load = async () => (mod ||= await import('../scripts/fetch-cache.mjs'));
+const load = async () => (mod ||= await import('../scripts/kit/fetch-cache.mjs'));
 
 test('a 429 is retried and then succeeds, with growing waits', async () => {
   const { download } = await load();
@@ -345,4 +345,14 @@ test('a pinned entry never expires', async () => {
     assert.equal(r.fromCache, true);
     assert.equal(s.hits.length, 1);
   } finally { s.close(); sb.done(); }
+});
+
+// A clean checkout fetches before it tests: a script that asks for a file at its old place stops every build there.
+test('every script finds the files it imports', () => {
+  const scripts = path.join(__dirname, '..', 'scripts');
+  for (const name of fs.readdirSync(scripts).filter((n) => n.endsWith('.mjs'))) {
+    for (const [, wanted] of fs.readFileSync(path.join(scripts, name), 'utf8').matchAll(/^import .* from '(\.[^']+)';$/gm)) {
+      assert.ok(fs.existsSync(path.join(scripts, wanted)), `${name} imports ${wanted}, which is not there`);
+    }
+  }
 });

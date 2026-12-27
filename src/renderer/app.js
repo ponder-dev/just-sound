@@ -176,7 +176,17 @@ Kit.footer($('footer'), {
   onLicences: () => api.openLicences(),
 });
 
-const musicReveal = Kit.reveal($('music-on'), $('music-fields'));
+// A group shown while its checkbox is ticked (the rules are in styles.css).
+function reveal(box, group) {
+  const host = group.closest('.reveal-group') || group.parentElement;
+  host.classList.add('reveal-group');
+  group.classList.add('reveal-body');
+  const sync = () => host.classList.toggle('open', box.checked);
+  box.addEventListener('change', sync);
+  sync();
+  return { sync };
+}
+const musicReveal = reveal($('music-on'), $('music-fields'));
 
 /*
  * The settings in tabs, so none of them sits below a scroll: the voice, the
@@ -219,6 +229,55 @@ async function takeDrop(files) {
 
 const SLIDERS = rules.VOICE_SLIDERS;
 
+/* The timing boxes, in seconds, read as the command line reads its times. A decimal comma and
+   a bare ".5" are taken too, as a number box takes them. */
+const TIMES = ['start-at', 'fade-in', 'fade-out'];
+function boxTime(id) {
+  const box = $(id);
+  let text = box.value.trim() || '0';
+  if (/^\d*,\d+$/.test(text)) text = text.replace(',', '.');
+  if (text.startsWith('.')) text = `0${text}`;
+  return rules.readTime(box.closest('label').querySelector('span').textContent, text);
+}
+
+// Stepped seconds, written the way the box already was.
+function timeText(seconds, was) {
+  const colons = was.split(':').length - 1;
+  if (!colons) return String(seconds);
+  const two = (n) => (n < 10 ? `0${n}` : String(n));
+  const minutes = Math.floor(seconds / 60);
+  const rest = two(seconds % 60);
+  return colons === 1 ? `${minutes}:${rest}` : `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${rest}`;
+}
+
+// Its arrows, the arrow keys and the wheel over a box being typed in, in half seconds.
+for (const id of TIMES) {
+  const box = $(id);
+  const step = box.nextElementSibling;
+  const fromBox = () => { step.value = String(boxTime(id).seconds || 0); };
+  const toBox = () => {
+    box.value = timeText(Number(step.value), box.value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const nudge = (up) => {
+    fromBox();
+    if (up) step.stepUp(); else step.stepDown();
+    toBox();
+  };
+  step.addEventListener('pointerdown', fromBox);
+  step.addEventListener('input', toBox);
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    nudge(e.key === 'ArrowUp');
+  });
+  box.addEventListener('wheel', (e) => {
+    if (document.activeElement !== box || !e.deltaY) return;
+    e.preventDefault();
+    nudge(e.deltaY < 0);
+  }, { passive: false });
+}
+
 /** The controls, read into the job shape plan.js and the engine both expect. */
 function job() {
   const voice = { enabled: $('voice-enabled').checked, enhance: $('noise-enabled').checked };
@@ -237,10 +296,10 @@ function job() {
     music: $('music-on').checked ? {
       path: musicPath,
       offset: 0,
-      startAt: Number($('start-at').value) || 0,
+      startAt: boxTime('start-at').seconds || 0,
       volume: Number($('volume').value) / 100,
-      fadeIn: Number($('fade-in').value) || 0,
-      fadeOut: Number($('fade-out').value) || 0,
+      fadeIn: boxTime('fade-in').seconds || 0,
+      fadeOut: boxTime('fade-out').seconds || 0,
       duck: $('duck').checked,
     } : null,
     output: {
@@ -349,14 +408,17 @@ async function intake(paths) {
 async function takeMany(paths, g) {
   if (busy) return;
   const label = paths.length === 1 && g.folders === 1 ? paths[0].replace(/[\\/]+$/, '').split(/[\\/]/).pop() : tn(g.files.length, '{n} file', '{n} files');
+  // What a folder held that was not taken, in the command line's words.
+  const passed = g.passed ? `${rules.passedOverNote(g.passed)} ${t('To work on one, choose the file itself.')}` : '';
   if (!g.files.length) {
     return cannotRead(g.missing.length
       ? t('Could not find {name}. It may have been moved or deleted.', { name: fileName(g.missing[0]) })
-      : t('There are no videos or sound files in {label}.', { label }));
+      : [t('There are no videos or sound files in {label}.', { label }), passed].filter(Boolean).join(' '));
   }
   settleOnNothing();
   batch = {
     label,
+    passed,
     items: g.files.map((f) => ({ path: f.path, name: f.name, bytes: f.bytes, from: f.from, state: 'waiting', note: '' })),
   };
   measurements = {};
@@ -568,6 +630,14 @@ function redraw() {
    * than after.
    */
   const problems = rules.validate(job(), measurements || {});
+  if (batch && batch.passed) problems.push({ level: 'info', message: batch.passed });
+  // A time the command line would refuse stops the run here too, and the preview.
+  let badTime = false;
+  for (const id of TIMES) {
+    const { error } = $('music-on').checked ? boxTime(id) : {};
+    if (error) { problems.push({ level: 'error', message: error }); badTime = true; }
+    $(id).setAttribute('aria-invalid', String(Boolean(error)));
+  }
   const notes = $('notes');
   notes.replaceChildren();
   for (const p of problems) {
@@ -602,8 +672,10 @@ function redraw() {
   // file 3 of 10 would apply to files 4 to 10 only, and the done card would
   // describe the whole as one run.
   for (const id of LOCKED) $(id).disabled = busy;
+  for (const id of TIMES) $(id).nextElementSibling.disabled = busy;
   if (start.buttons.change) start.buttons.change.disabled = busy;
   syncHear();
+  if (badTime) $('preview-play').disabled = true;
   syncLossless();
 }
 
@@ -955,26 +1027,25 @@ async function goMany() {
     let problem = '';
     let warning = '';
     try {
-      const m = await api.probe(j);
+      const m = await api.probe(j, true);
       const found = rules.validate(j, m);
       const errors = found.filter((p) => p.level === 'error');
       if (errors.length) problem = errors[0].message;
       else {
-        // About this file's music, which is what differs file to file. The
-        // the rest is the same for all.
-        const aboutMusic = found.find((p) => /^The music/.test(p.message));
-        if (aboutMusic) warning = aboutMusic.message;
+        // This file's notes, as the command line says them for each file.
+        warning = found.map((p) => p.message).join(' ');
       }
     } catch (err) {
       problem = plainError(err);
     }
+
+    // Stop was pressed while this one was being measured: nothing of it started.
+    if (stopping) { it.state = 'waiting'; stoppedAt = i; break; }
+
     if (problem) {
       it.result = 'failed'; it.state = 'failed'; it.note = shortReason(problem); it.failure = problem;
       continue;
     }
-
-    // Stop was pressed while this one was being measured: nothing of it started.
-    if (stopping) { it.state = 'waiting'; stoppedAt = i; break; }
 
     const r = await api.processJob(j, null, { beside, run: thisRun });
     if (r.cancelled) {

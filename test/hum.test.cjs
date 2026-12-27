@@ -78,7 +78,7 @@ test('the setting decides what is notched', () => {
   assert.equal(plan.humFilter({ hum: 'off' }, m), null);
   assert.equal(plan.humFilter({ hum: 'auto' }, measured(voice(12, RATE))), null);
   // With the room noise engine, the notches go in before it hears the sound, once.
-  assert.match(engine.buildVoiceExtract({ video: 'a.wav' }, m, 'v.wav').args.join(' '), /-af bandreject=f=50\.00/);
+  assert.match(engine.buildVoiceExtract({ video: 'a.wav' }, m, 'v.wav').args.join(' '), /-af aresample=async=1:first_pts=0,bandreject=f=50\.00/);
   assert.ok(!engine.buildProcess({ video: 'a.wav' }, m, { enhancedAudio: 'v.wav' }).filter.includes('bandreject'));
   assert.ok(plan.validate({ video: 'a.wav', hum: '55' }, {}).some((p) => p.level === 'error' && /hum setting/.test(p.message)));
 });

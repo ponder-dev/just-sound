@@ -13,7 +13,7 @@
 
 const kit = require('./kit/scan.cjs');
 
-const VIDEO = ['.mp4', '.mov', '.m4v', '.mkv', '.webm', '.avi', '.mpg', '.mpeg', '.wmv', '.flv'];
+const { VIDEO } = kit;
 const AUDIO = ['.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus', '.aiff', '.aif', '.wma'];
 const EXTENSIONS = new Set([...VIDEO, ...AUDIO]);
 const OURS = /-sound( \d+)?$/i;
@@ -22,6 +22,13 @@ const OURS = /-sound( \d+)?$/i;
 const WORD = 'sound';
 
 const scan = (paths) => kit.scan(paths, { extensions: [...EXTENSIONS], ours: OURS, word: WORD });
+
+/** The files a folder run leaves out for looking like its own results. */
+async function passedOver(paths, found) {
+  const taken = new Set(found.files.map((f) => f.path));
+  const all = await kit.scan(paths, { extensions: [...EXTENSIONS] });
+  return all.files.map((f) => f.path).filter((p) => !taken.has(p));
+}
 
 /*
  * Where each file's result goes, for one run: a folder's results go into a
@@ -42,4 +49,4 @@ function places({ beside = false } = {}) {
   };
 }
 
-module.exports = { scan, places, EXTENSIONS, VIDEO, AUDIO, WORD };
+module.exports = { scan, places, passedOver, EXTENSIONS, VIDEO, AUDIO, WORD };

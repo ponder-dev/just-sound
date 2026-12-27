@@ -1,5 +1,6 @@
 'use strict';
 process.env.KIT_NO_EXTERNAL = '1';   // never the person's real browser: the kit's guard records every external open instead
+const { fitCheck } = require('../scripts/kit/window-test.cjs');   // before main: this is what puts the guard in
 
 /*
  * BRIDGE, below, is the only per-tool part of this file. Everything else is
@@ -24,7 +25,7 @@ const { app, BrowserWindow, session, dialog, shell } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const binaries = require('../src/binaries.cjs');
 const where = require('../src/kit/binaries.cjs');
 
@@ -41,8 +42,8 @@ process.on('exit', () => { try { fs.rmSync(profile, { recursive: true, force: tr
 // window to this test.
 process.env.JUST_TEST_NO_WINDOW = '1';
 const main = require('../src/main.cjs');
-if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in src/kit/window.cjs)');
-const { dress, fitCheck } = require('../src/kit/window.cjs');
+if (!require('electron').shell.openExternal.kitGuard) throw new Error('shell.openExternal is not guarded, so a click in this test could open the real browser (KIT_NO_EXTERNAL and the kit guard in scripts/kit/window-test.cjs)');
+const { dress } = require('../src/kit/window.cjs');
 main.registerHandlers();
 
 const ROOT = path.join(__dirname, '..');
@@ -728,8 +729,13 @@ async function withSound(win, ffmpeg, seen) {
         hear: seen(document.getElementById('hear')) || seen(document.getElementById('source-play')),
         preview: seen(document.getElementById('preview-play')),
         go: seen(document.getElementById('go')) && !document.getElementById('go').disabled,
+        notes: seen(document.getElementById('notes')) ? [...document.querySelectorAll('#notes li')].map((li) => li.textContent) : [],
       };
     })()`);
+    // What a folder run passed over is said in the command line's words, with its count: here
+    // the earlier result and the one in the results folder inside, not the resource fork.
+    const passed = 'Passed over 1 file named like Just Sound\'s own results ("name-sound", or inside a "folder (sound)"). To work on one, choose the file itself.';
+    if (!droppedFolder.notes.includes(passed)) problems.push('the window does not say what the folder passed over: ' + JSON.stringify(droppedFolder.notes));
     // notes.mp4, one.wav and two.wav: the resource fork and the earlier result are passed over.
     if (droppedFolder_bad(droppedFolder)) problems.push('a folder dropped on the window did not come in: ' + JSON.stringify(droppedFolder));
 
@@ -784,6 +790,167 @@ async function withSound(win, ffmpeg, seen) {
       if (!fs.existsSync(f)) problems.push(`${f} is not beside its original`);
     }
     await win.webContents.executeJavaScript(`document.getElementById('beside').click();`);
+
+    // A folder of nothing but earlier results says so, and why, on the start screen.
+    {
+      const only = path.join(dir, 'Done already');
+      fs.mkdirSync(path.join(only, 'Older (sound)'), { recursive: true });
+      fs.writeFileSync(path.join(only, 'a-sound.wav'), 'an earlier result');
+      fs.writeFileSync(path.join(only, 'Older (sound)', 'b.wav'), 'an earlier result');
+      fs.writeFileSync(path.join(only, '.DS_Store'), 'x');
+      main.allowMedia([only]);
+      const said = await win.webContents.executeJavaScript(`(async () => { ${seen}
+        document.getElementById('again').click();
+        await intake([${JSON.stringify(only)}]);
+        const error = document.querySelector('#start .k-error');
+        return seen(error) ? error.textContent : '';
+      })()`);
+      const want = 'There are no videos or sound files in Done already. Passed over 2 files named like Just Sound\'s own results ("name-sound", or inside a "folder (sound)"). To work on one, choose the file itself.';
+      if (said !== want) problems.push('a folder where everything was passed over does not say so: ' + JSON.stringify(said));
+      await win.webContents.executeJavaScript(`(async () => { await intake([${JSON.stringify(folder)}]); })()`);
+    }
+
+    // A very quiet voice under music that is not lowered: said before the run, as the command line says it.
+    {
+      const quiet = path.join(dir, 'quiet.wav');
+      execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi',
+        '-i', "aevalsrc=0.008*sin(2*PI*220*t)*gte(mod(t\\,4)\\,2):s=48000:d=12", quiet]);
+      const bed = path.join(dir, 'bed.wav');
+      makeTone(ffmpeg, bed, 12);
+      main.allowMedia([quiet, bed]);
+      const notes = await win.webContents.executeJavaScript(`(async () => {
+        document.getElementById('again').click();
+        await intake([${JSON.stringify(quiet)}]);
+        document.getElementById('music-on').click();
+        musicPath = ${JSON.stringify(bed)};
+        await reread(musicUnreadable);
+        const read = () => [...document.querySelectorAll('#notes li')].map((li) => li.textContent).filter((n) => /very quiet/.test(n));
+        const ducked = read();
+        document.getElementById('duck').click();
+        const not = read();
+        document.getElementById('duck').click();
+        document.getElementById('again').click();
+        await intake([${JSON.stringify(folder)}]);
+        return { ducked, not };
+      })()`);
+      if (notes.ducked.length || notes.not.join() !== 'The voice is very quiet and the music is not ducked under it, so it may be hard to hear. Turn the music down, or duck it under the speech.') problems.push('a very quiet voice under music that is not ducked is not said: ' + JSON.stringify(notes));
+    }
+
+    // In a folder run each file's notes are said under the list, as the command line says them per file.
+    {
+      const takes = path.join(dir, 'Sides');
+      fs.mkdirSync(takes);
+      makeOneSided(ffmpeg, path.join(takes, 'side.wav'));
+      main.allowMedia([takes]);
+      const said = await win.webContents.executeJavaScript(`(async () => {
+        document.getElementById('again').click();
+        await intake([${JSON.stringify(takes)}]);
+        document.getElementById('go').click();
+        for (let i = 0; i < 600 && document.getElementById('run').dataset.state !== 'done'; i++) await new Promise((r) => setTimeout(r, 100));
+        const lines = [...document.querySelectorAll('#batch-details li')].map((li) => li.textContent);
+        document.getElementById('again').click();
+        await intake([${JSON.stringify(folder)}]);
+        return lines;
+      })()`);
+      if (said.join('|') !== 'side.wav: The sound is only on the left channel, so that side is copied to both.') problems.push('a folder run does not say what it did to one side: ' + JSON.stringify(said));
+    }
+
+    // A video as the music, as the command line takes one: its sound is what is heard.
+    {
+      const make = (name, ...args) => { const out = path.join(dir, name); execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args, out]); return out; };
+      const picture = ['-f', 'lavfi', '-i', 'color=c=blue:s=64x64:d=12'];
+      const song = make('song.mp4', ...picture, '-f', 'lavfi', '-i', 'sine=frequency=3000:duration=12', '-shortest');
+      const mute = make('mute.mp4', ...picture);
+      const talk = path.join(dir, 'talk.wav');
+      makeTone(ffmpeg, talk, 12);
+      main.allowMedia([talk]);
+      const realOpen = dialog.showOpenDialog;
+      let offered = [];
+      let give = song;
+      dialog.showOpenDialog = async (_w, options) => { offered = options.filters[0].extensions; return { canceled: false, filePaths: [give] }; };
+      // How loud the bed's own note is in a result; without it this is near -90.
+      const bedLevel = (file) => Number(/RMS level dB: (-?[\d.]+)/.exec(spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-af', 'highpass=f=2000,highpass=f=2000,highpass=f=2000,astats', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1]);
+      const page = (code) => win.webContents.executeJavaScript(`(async () => { const until = async (ok) => { for (let i = 0; i < 600 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); }; ${code} })()`);
+      try {
+        const made = await page(`document.getElementById('again').click(); await intake([${JSON.stringify(talk)}]);
+          document.getElementById('music-on').click(); document.getElementById('pick-music').click();
+          await until(() => measurements && measurements.music && !document.getElementById('go').disabled);
+          document.getElementById('preview-play').click(); await until(() => previewPath); const preview = previewPath;
+          previewNode.pause();
+          document.getElementById('go').click(); await until(() => document.getElementById('run').dataset.state === 'done');
+          return { preview, result: doneSingle && doneSingle.path };`);
+        if (!offered.includes('mp4') || !offered.includes('mp3')) problems.push('the music picker does not offer videos and sound files: ' + offered.join());
+        for (const [what, file] of Object.entries(made)) {
+          if (!file || !(bedLevel(file) > -60)) problems.push(`the ${what} does not have the video's sound under it: ${file && bedLevel(file)}`);
+        }
+        give = mute;
+        const refused = await page(`document.getElementById('pick-music').click(); await until(() => document.getElementById('go').disabled);
+          const notes = [...document.querySelectorAll('#notes li.bad')].map((li) => li.textContent);
+          document.getElementById('again').click(); await intake([${JSON.stringify(folder)}]); return notes;`);
+        if (refused.join('|') !== 'The music file has no sound in it, so there is nothing to put under the video. Choose a sound file.') problems.push('a video with no sound as the music is not refused: ' + JSON.stringify(refused));
+      } finally {
+        dialog.showOpenDialog = realOpen;
+      }
+    }
+
+    // The timing boxes take the command line's times as well as plain seconds, and still step
+    // by the arrow keys and by their arrows.
+    {
+      const page = (code) => win.webContents.executeJavaScript(`(async () => { ${code} })()`);
+      await page(`document.getElementById('again').click(); await intake([${JSON.stringify(tone)}]); document.getElementById('music-on').click(); showTab('music');`);
+      const read = await page(`const box = document.getElementById('start-at');
+        const type = (v) => { box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); return job().music.startAt; };
+        const key = (k) => { box.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); return box.value; };
+        const out = { times: ['1:30', '1:02:03', '90', '1.5', '1,5', '.5', ''].map(type), shown: (type('1:30'), box.value) };
+        out.up = key('ArrowUp'); out.down = key('ArrowDown'); type('2'); out.plain = key('ArrowUp'); type('0'); out.floor = key('ArrowDown');
+        type('0:59.5'); out.over = key('ArrowUp');
+        type('3');
+        box.scrollIntoView({ block: 'center' });
+        await new Promise((r) => setTimeout(r, 500));
+        const r = box.parentElement.querySelector('.time-step');
+        const at = r ? r.getBoundingClientRect() : null;
+        out.at = at && { x: Math.round(at.right - 5), y: Math.round(at.top + at.height / 2 - 4) };
+        return out;`);
+      const want = { times: [90, 3723, 90, 1.5, 1.5, 0.5, 0], shown: '1:30', up: '1:30.5', down: '1:30', plain: '2.5', floor: '0', over: '1:00' };
+      for (const [k, v] of Object.entries(want)) if (JSON.stringify(read[k]) !== JSON.stringify(v)) problems.push(`a timing box, ${k}: ${JSON.stringify(read[k])}, not ${JSON.stringify(v)}`);
+      // A click on the box's own upper arrow, as a mouse makes it.
+      if (read.at) {
+        // Two moves, as a real pointer makes: Chromium's arrows learn which half it is over from the move.
+        for (const down of [1, 0]) { win.webContents.sendInputEvent({ type: 'mouseMove', x: read.at.x, y: read.at.y + down }); await wait(200); }
+        for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, ...read.at, button: 'left', clickCount: 1 });
+        await wait(500);
+      }
+      const clicked = await page(`const v = document.getElementById('start-at').value; document.getElementById('start-at').value = '0'; document.getElementById('again').click(); await intake([${JSON.stringify(folder)}]); return v;`);
+      if (clicked !== '3.5') problems.push('a timing box\'s arrow did not step it: ' + clicked);
+    }
+
+    // What the command line refuses as a time, the window refuses in the same words.
+    {
+      const page = (code) => win.webContents.executeJavaScript(`(async () => { ${code} })()`);
+      await page(`document.getElementById('again').click(); await intake([${JSON.stringify(tone)}]); document.getElementById('music-on').click(); musicPath = ${JSON.stringify(tone)}; showTab('music'); await reread(musicUnreadable);`);
+      const type = (id, v) => page(`const box = document.getElementById('${id}'); box.value = ${JSON.stringify(v)}; box.dispatchEvent(new Event('input', { bubbles: true }));
+        return { notes: [...document.querySelectorAll('#notes li.bad')].map((li) => li.textContent), go: !document.getElementById('go').disabled, preview: !document.getElementById('preview-play').disabled };`);
+      for (const [id, v, want] of [
+        ['fade-in', '-3', 'Fade in -3: a time cannot be negative. Use seconds, mm:ss or hh:mm:ss.'],
+        ['fade-out', 'soon', 'Fade out soon: not a time. Use seconds, mm:ss or hh:mm:ss.'],
+        ['start-at', '1:', 'Comes in at 1:: not a time. Use seconds, mm:ss or hh:mm:ss.'],
+      ]) {
+        const said = await type(id, v);
+        if (said.notes.join('|') !== want || said.go || said.preview) problems.push(`${v} in a timing box is not refused: ` + JSON.stringify(said));
+        const back = await type(id, '0');
+        if (back.notes.length || !back.go || !back.preview) problems.push(`the refusal of ${v} did not clear: ` + JSON.stringify(back));
+      }
+      await type('fade-in', '-3');
+      const size = win.getSize();
+      win.setSize(main.WINDOW_OPTIONS.minWidth, main.WINDOW_OPTIONS.minHeight);
+      await wait(300);
+      const seenAt = await page(`const note = document.querySelector('#notes li.bad'); if (!note) return null; document.getElementById('fade-in').scrollIntoView({ block: 'start' });
+        await new Promise((r) => setTimeout(r, 300)); return { bottom: note.getBoundingClientRect().bottom, height: innerHeight, wide: document.documentElement.scrollWidth <= innerWidth };`);
+      if (!seenAt || seenAt.bottom > seenAt.height || !seenAt.wide) problems.push('a refused time is not in view beside its box in the smallest window: ' + JSON.stringify(seenAt));
+      if (shotsDir) fs.writeFileSync(path.join(shotsDir, 'time-error.png'), (await win.webContents.capturePage()).toPNG());
+      win.setSize(...size);
+      await page(`document.getElementById('fade-in').value = '0'; document.getElementById('again').click(); await intake([${JSON.stringify(folder)}]);`);
+    }
 
     // The room noise engine failing in a folder run: each file's row says the
     // built-in filter took over, and so does the line under the list.
@@ -846,6 +1013,15 @@ async function withSound(win, ffmpeg, seen) {
     if (leftover.length) problems.push('a stopped run left a results folder behind: ' + leftover.join());
     if (fs.readdirSync(long).some((n) => /\.tmp|-sound/.test(n))) problems.push('a stopped run left files beside the originals: ' + fs.readdirSync(long).join());
 
+    // Stop reaches the look a run takes at a file before working on it: on a
+    // long file and a slow computer that look alone can take minutes.
+    const looked = await win.webContents.executeJavaScript(`(async () => {
+      const look = window.justsound.probe(${JSON.stringify({ video: path.join(long, 'b.wav'), voice: {}, music: null, output: {} })}, true).then(() => 'went on', (e) => String(e.message));
+      await window.justsound.cancel();
+      return look;
+    })()`);
+    if (!/Cancelled/.test(looked)) problems.push('Stop did not end the look at a file: ' + looked);
+
     // Start again goes back to the drop zone.
     const back = await win.webContents.executeJavaScript(`(() => { ${seen}
       document.getElementById('again').click();
@@ -903,7 +1079,7 @@ async function checkLanguageSwitch(win, ffmpeg) {
     await js(`(async () => { await intake([${JSON.stringify(tone)}]); })()`);
     await until(`document.getElementById('start').classList.contains('landed')`);
     await js(`(() => { const set = (id, v) => { const n = document.getElementById(id); n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); n.dispatchEvent(new Event('change', { bubbles: true })); };
-      set('format', 'm4a'); set('volume', '55'); document.getElementById('normalise').click(); })()`);
+      set('format', 'm4a'); set('volume', '55'); set('fade-in', '0:01'); document.getElementById('normalise').click(); })()`);
     await until(`document.getElementById('destination').textContent.endsWith('.m4a')`);
     await js(`document.getElementById('go').click()`);
     if (!await until(`document.getElementById('run').dataset.state === 'done'`)) return problems.push('the language check could not run a file to switch language on');
@@ -915,6 +1091,7 @@ async function checkLanguageSwitch(win, ffmpeg) {
       name: (document.querySelector('#start .k-file-name') || {}).textContent,
       format: document.getElementById('format').value,
       volume: document.getElementById('volume').value,
+      fade: document.getElementById('fade-in').value,
       normalise: document.getElementById('normalise').checked,
       destination: document.getElementById('destination').textContent,
       reveal: !!document.getElementById('reveal') && !document.getElementById('reveal').hidden,
@@ -935,7 +1112,7 @@ async function checkLanguageSwitch(win, ffmpeg) {
     if (was.title !== 'Done.' || was.where !== `Saved as tone-sound.m4a, next to the original in ${folderOfTone}`) problems.push('the finished file did not say what was expected before the switch: ' + JSON.stringify(was));
     if (kept.title !== expectedOne.title) problems.push(`switching language dropped title of the finished file: ${JSON.stringify(kept.title)}, not ${JSON.stringify(expectedOne.title)}`);
     if (kept.where !== expectedOne.where) problems.push(`switching language dropped where of the finished file: ${JSON.stringify(kept.where)}, not ${JSON.stringify(expectedOne.where)}`);
-    for (const k of ['state', 'name', 'format', 'volume', 'normalise', 'reveal']) {
+    for (const k of ['state', 'name', 'format', 'volume', 'fade', 'normalise', 'reveal']) {
       if (kept[k] !== was[k]) problems.push(`switching language dropped ${k} of the finished file: ${JSON.stringify(kept[k])} (was ${JSON.stringify(was[k])})`);
     }
 
@@ -1564,7 +1741,7 @@ const seen = `const seen = (n) => {
     let written = null;
     navigator.clipboard.writeText = async (t) => { written = t; };
     const out = { line: seen(line) && line.textContent, text: await window.justsound.skillText() };
-    if (copy) { copy.click(); await new Promise((r) => setTimeout(r, 300)); out.copied = copy.textContent; }
+    if (copy) { copy.click(); for (let n = 0; n < 100 && copy.textContent === 'Copy skill'; n++) await new Promise((r) => setTimeout(r, 100)); out.copied = copy.textContent; }
     out.written = written;
     return out;
   })()`);

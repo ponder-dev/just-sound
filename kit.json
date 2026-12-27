@@ -1,0 +1,6 @@
+{
+  "main": ["chosen", "options", "family", "binaries"],
+  "page": ["numbers", "dest", "notes", "tiles", "tabs", "utility"],
+  "scripts": ["make-licenses.mjs", "fetch-ffmpeg.mjs"],
+  "licences": {"doc": true}
+}

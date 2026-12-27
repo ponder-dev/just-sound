@@ -74,12 +74,12 @@ jobs:
             window: xvfb-run --auto-servernum npx electron --no-sandbox test/window.test.cjs
             # Same two reasons as the window test: no display, no setuid sandbox.
             # Linux packs build/icon.png, so it needs the raster and not the icns.
-            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/icons.cjs
+            icon: npm run icon:svg && xvfb-run --auto-servernum npx electron --no-sandbox scripts/kit/icons.cjs
           - os: windows-latest
             name: windows
             ffmpeg: '--win'
             build: npm run dist:win
-            # test:window and icon:raster go through scripts/electron.cjs rather
+            # test:window and icon:raster go through scripts/kit/electron.cjs rather
             # than "env -u", so the npm scripts work here as they are.
             window: npm run test:window
             icon: npm run icon:svg && npm run icon:raster
@@ -112,13 +112,13 @@ jobs:
 
       # ffmpeg, ffprobe and deep-filter are fetched by each platform for itself
       # and kept in the cache, keyed on the two scripts that pin them. The
-      # fetch is also the licence gate: scripts/fetch-ffmpeg.mjs refuses any
+      # fetch is also the licence gate: scripts/kit/fetch-ffmpeg.mjs refuses any
       # build configured --enable-nonfree and any with no libx264, so nothing
       # below can build against a binary nobody is allowed to redistribute.
       - uses: actions/cache@v4
         with:
           path: vendor/ffmpeg
-          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/fetch-ffmpeg.mjs', 'scripts/fetch-deepfilter.mjs') }}
+          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('scripts/kit/fetch-ffmpeg.mjs', 'scripts/fetch-deepfilter.mjs') }}
 
       - name: Fetch ffmpeg and refuse any build that is not ours to ship
         run: npm run fetch-ffmpeg -- ${{ matrix.ffmpeg }}
@@ -149,7 +149,7 @@ jobs:
       # The icon is generated from build/icon.svg on every platform, because the
       # svg is the only icon source in git. A failure here stops the run rather
       # than packaging with electron-builder's default icon, which is the silent
-      # version of this failure and the one that ships. scripts/make-icns.sh
+      # version of this failure and the one that ships. scripts/kit/make-icns.sh
       # uses ImageMagick only to report on the iconset, so the Mac runner needs
       # nothing extra.
       - name: Build the icon from its vector
@@ -251,13 +251,13 @@ jobs:
       # The repo's package is the desktop app's; npm gets the command line
       # under the PonderDev scope, with nothing it does not need.
       # Its one postinstall stays: it links the tool's agent skill on a global
-      # install (scripts/link-skill.cjs). No skill, no release.
+      # install (scripts/kit/link-skill.cjs). No skill, no release.
       - name: Shape the package for npm
         run: |
           npm pkg set name=@ponderdev/justsound
           npm pkg delete private devDependencies
           # Read with node, not npm pkg get: npm 12 prints that without quotes.
-          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/link-skill.cjs'
+          test "$(node -p "require('./package.json').scripts.postinstall")" = 'node scripts/kit/link-skill.cjs'
           node src/cli.cjs --version
           npm pack --dry-run 2>&1 | tee pack.txt
           grep -q 'agents/skills/justsound/SKILL.md' pack.txt

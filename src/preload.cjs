@@ -114,7 +114,7 @@ contextBridge.exposeInMainWorld('justsound', {
   // The whole job goes over, rather than a list of paths, because what needs
   // measuring depends on what the job reads: a bed has to be measured too, and
   // only the job knows whether there is one.
-  probe: (job) => ipcRenderer.invoke('probe', job),
+  probe: (job, forRun) => ipcRenderer.invoke('probe', job, forRun === true),
 
   suggestOutput: (job) => ipcRenderer.invoke('suggest-output', job),
   chooseOutput: (defaultPath, format) => ipcRenderer.invoke('choose-output', defaultPath, format),

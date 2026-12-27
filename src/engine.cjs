@@ -62,6 +62,9 @@ const say = () => plan.words();
  */
 const AUDIO_RATE = 48000;
 const AUDIO_NORM = `aresample=${AUDIO_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
+// The file's own sound, counted from where the file starts.
+// No rate here: the filters that follow get the sound at the rate it was recorded.
+const FROM_START = 'aresample=async=1:first_pts=0';
 
 /*
  * Broadcast and platform loudness target.
@@ -86,6 +89,25 @@ const LOUDNORM = 'loudnorm=I=-14:TP=-1.5:LRA=11';
  * 400ms release is what stops the bed pumping back up between words.
  */
 const DUCK = 'sidechaincompress=threshold=0.02:ratio=8:attack=20:release=400:makeup=1';
+// A voice quieter than this barely reaches the threshold above, so what the
+// compressor listens to is turned up to it (the voice in the mix is not).
+const QUIET_VOICE_DB = -24;
+
+/** DUCK, listening harder when the measured voice is a quiet one. */
+function duckFilter(voiceLevel) {
+  if (!(voiceLevel < QUIET_VOICE_DB)) return DUCK;
+  // 64 is the most ffmpeg takes.
+  return `${DUCK}:level_sc=${Math.min(64, 10 ** ((QUIET_VOICE_DB - voiceLevel) / 20)).toFixed(3)}`;
+}
+
+/*
+ * loudnorm sets its gain from the first three seconds, so quiet music before the
+ * first word was lifted to full loudness. Told how loud the whole is, it starts
+ * at the gain that suits the whole and holds it until something that loud comes.
+ */
+const quietStart = (loudness) => `:measured_I=${loudness}:measured_thresh=${loudness}:linear=false`;
+// This much quieter than the whole, in dB, is a quiet start. Speech from the first second is well inside it.
+const QUIET_START_DB = 6;
 
 const DEFAULTS = { audioKbps: 192 };
 
@@ -121,6 +143,12 @@ function channelFixFilter(fix) {
   if (fix === 'right') return 'pan=stereo|c0=c1|c1=c1';
   return null;
 }
+
+/*
+ * A file as ffmpeg and ffprobe are given it: a full path, so that a colon or a
+ * leading dash in its name is not read as a protocol or an option.
+ */
+const named = (file) => (path.isAbsolute(file) ? file : path.resolve(file));
 
 /** The music settings a job is asking for, filled out, or null for none. */
 function musicFor(job) {
@@ -169,7 +197,7 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
 
   const enhanced = opts.enhancedAudio || null;
 
-  const inputArgs = ['-i', videoPath];
+  const inputArgs = ['-i', named(videoPath)];
   let nextInput = 1;
   let enhancedIdx = -1;
   if (enhanced) {
@@ -179,7 +207,7 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
   let musicIdx = -1;
   if (music) {
     musicIdx = nextInput++;
-    inputArgs.push('-i', music.path);
+    inputArgs.push('-i', named(music.path));
   }
 
   const F = [];
@@ -206,7 +234,8 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
     const fix = job.repairChannels === false ? null : channelFixFilter(measurements.channelFix);
     // Hum comes out first, so nothing later is working on it or turning it up.
     const hum = plan.humFilter(job, measurements);
-    F.push(`[0:a]${[...(fix ? [fix] : []), ...(hum ? [hum] : []), ...(builtIn ? [builtIn] : []), ...polish, AUDIO_NORM].join(',')}[voice]`);
+    // Sound that starts late keeps its place: silence up to where it begins.
+    F.push(`[0:a]${[FROM_START, ...(fix ? [fix] : []), ...(hum ? [hum] : []), ...(builtIn ? [builtIn] : []), ...polish, AUDIO_NORM].join(',')}[voice]`);
   } else {
     // Music under a video with no sound of its own. The bed still has to be
     // mixed against something, and silence of the right length is that thing.
@@ -275,7 +304,7 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
        * what decides how long the finished sound is.
        */
       F.push('[voice]asplit[vmix][vkey]');
-      F.push(`[bed][vkey]${DUCK}[ducked]`);
+      F.push(`[bed][vkey]${duckFilter(measurements.voiceLevel)}[ducked]`);
       F.push('[vmix][ducked]amix=inputs=2:duration=first:normalize=0[mixed]');
     } else {
       // normalize=0 on purpose. Left to itself amix divides by the number of
@@ -292,7 +321,7 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
     // loudnorm works at 192kHz and hands that rate on, and the aac encoder
     // then settles on 96kHz, so the rate is set back here or every file this
     // writes is double the rate of its input.
-    F.push(`[${aout}]${LOUDNORM},aresample=${AUDIO_RATE}[aout]`);
+    F.push(`[${aout}]${LOUDNORM}${measurements.quietStart ? quietStart(measurements.quietStart) : ''},aresample=${AUDIO_RATE}[aout]`);
     aout = 'aout';
   }
 
@@ -315,6 +344,9 @@ function buildProcess(job = {}, measurements = {}, opts = {}) {
   const args = [
     '-hide_banner', '-nostats', '-progress', 'pipe:1', '-y',
     ...inputArgs,
+    // With the voice read from the cleaned file, the video's own sound goes to
+    // nowhere, so a .ts or .mts is still timed from where the file starts.
+    ...(enhanced && hasAudio ? ['-map', '0:a:0', '-c', 'copy', ...(limit ? ['-t', String(limit)] : []), '-f', 'null', '-'] : []),
     '-filter_complex', filter,
     // The picture by its own stream number when it is known: "0:v:0" is the
     // first video stream of any kind, and a cover can be listed ahead of the
@@ -373,19 +405,22 @@ function buildVoiceExtract(job = {}, measurements = {}, wavPath, opts = {}) {
   if (!wavPath) throw new Error(say().t('Nowhere to put the sound'));
 
   const fix = job.repairChannels === false ? null : channelFixFilter(measurements.channelFix);
-  const before = [fix, plan.humFilter(job, measurements)].filter(Boolean).join(',');
+  const before = [FROM_START, fix, plan.humFilter(job, measurements)].filter(Boolean).join(',');
 
   return {
     args: [
       '-hide_banner', '-nostats', '-progress', 'pipe:1', '-y',
       // An input-side limit, so a long file is read only as far as the preview.
       ...(limit ? ['-t', String(limit)] : []),
-      '-i', videoPath,
+      '-i', named(videoPath),
       '-vn', '-map', '0:a:0',
-      ...(before ? ['-af', before] : []),
+      '-af', before,
       '-ar', String(AUDIO_RATE), '-ac', '2',
       '-c:a', 'pcm_s16le', '-f', 'wav',
       wavPath,
+      // The picture, copied to nowhere: with it dropped unread, a .ts or .mts
+      // file is timed from where its sound starts instead of where the file does.
+      ...(measurements.hasVideo ? ['-map', Number.isInteger(measurements.videoIndex) ? `0:${measurements.videoIndex}` : '0:V:0', '-c', 'copy', '-f', 'null', '-'] : []),
     ],
     durationSec: (Number(measurements.duration) || 0) > 0 && limit
       ? Math.min(Number(measurements.duration), limit)
@@ -395,15 +430,36 @@ function buildVoiceExtract(job = {}, measurements = {}, wavPath, opts = {}) {
 
 // ---------- reading the files ----------
 
-function runCapture(bin, args) {
+// The programs measuring right now, so a command line that is told to stop can
+// end them. A run in the window hands its own stop handle (ctl) down instead,
+// so that Stop ends its measuring and leaves any other alone.
+const measuring = new Set();
+let abandoned = false;
+
+function measure(bin, args, options, ctl) {
+  const child = spawn(bin, args, { windowsHide: true, ...options });
+  measuring.add(child);
+  if (ctl) ctl.child = child;
+  child.on('close', () => { measuring.delete(child); if (ctl && ctl.child === child) ctl.child = null; });
+  return child;
+}
+
+/** For a process about to exit: end the measuring, and start and answer no more of it. */
+function abandon() {
+  abandoned = true;
+  for (const child of measuring) child.kill('SIGKILL');
+}
+
+function runCapture(bin, args, ctl) {
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { windowsHide: true });
+    if (abandoned) return;
+    const child = measure(bin, args, {}, ctl);
     let out = '';
     let err = '';
     if (child.stdout) child.stdout.on('data', (c) => { out += c; });
     if (child.stderr) child.stderr.on('data', (c) => { err += c; });
     child.on('error', () => resolve({ code: -1, out: '', err: '' }));
-    child.on('close', (code) => resolve({ code, out, err }));
+    child.on('close', (code) => { if (!abandoned) resolve({ code, out, err }); });
   });
 }
 
@@ -423,12 +479,12 @@ function runCapture(bin, args) {
  * the sound, and measured the audio stream with the most channels rather than
  * the first one, which is the one the export uses.
  */
-async function probeChannelBalance(ffmpeg, file) {
+async function probeChannelBalance(ffmpeg, file, ctl) {
   const { err } = await runCapture(ffmpeg, [
-    '-i', file, '-vn', '-map', '0:a:0',
+    '-i', named(file), '-vn', '-map', '0:a:0',
     '-af', 'channelsplit=channel_layout=stereo[l][r];[l]astats=metadata=1:reset=0[la];[r]astats=metadata=1:reset=0[ra];[la][ra]amix',
     '-f', 'null', '-',
-  ]);
+  ], ctl);
 
   // ffmpeg tags every stat line with the filter instance that produced it:
   //   [Parsed_astats_1 @ ..] RMS level dB: -21.06
@@ -454,6 +510,76 @@ async function probeChannelBalance(ffmpeg, file) {
   return null;
 }
 
+const SILENT_DB = -120;
+
+/** The level under which this share of the moments lie. */
+const levelAt = (levels, share) => Float64Array.from(levels).sort()[Math.floor((levels.length - 1) * share)];
+
+/*
+ * The first sound stream as [left, right]: the level in dB of each tenth of a
+ * second. Null when ffmpeg would not decode it.
+ */
+function probeLevels(ffmpeg, file, ctl) {
+  const RATE = 8000;
+  const WINDOW = RATE / 10;
+  return new Promise((resolve) => {
+    if (abandoned) return;
+    const child = measure(ffmpeg, [
+      '-v', 'error', '-i', named(file), '-vn', '-map', '0:a:0',
+      '-ac', '2', '-ar', String(RATE), '-f', 'f32le', '-',
+    ], { stdio: ['ignore', 'pipe', 'ignore'] }, ctl);
+    const sides = [[], []];
+    const sum = [0, 0];
+    let left = Buffer.alloc(0);
+    let n = 0;
+    child.stdout.on('data', (chunk) => {
+      const bytes = left.length ? Buffer.concat([left, chunk]) : chunk;
+      let at = 0;
+      for (; at + 8 <= bytes.length; at += 8) {
+        sum[0] += bytes.readFloatLE(at) ** 2;
+        sum[1] += bytes.readFloatLE(at + 4) ** 2;
+        if (++n < WINDOW) continue;
+        for (const i of [0, 1]) {
+          sides[i].push(sum[i] > 0 ? Math.max(SILENT_DB, 10 * Math.log10(sum[i] / n)) : SILENT_DB);
+          sum[i] = 0;
+        }
+        n = 0;
+      }
+      left = bytes.subarray(at);
+    });
+    child.on('error', () => resolve(null));
+    child.on('close', (code) => { if (!abandoned) resolve(code === 0 && sides[0].length ? sides : null); });
+  });
+}
+
+/*
+ * PURE. Has the quieter side something of its own to say, such as a second
+ * person on a microphone of their own who speaks little? Over a whole file they
+ * are as quiet as a dead channel, but while they talk their side is the louder
+ * one. Bleed never is. Hiss and hum can be, in the other side's pauses, but
+ * they do not rise above their own usual level. A moment counts when it is
+ *   - 6 dB louder than the other side,
+ *   - 10 dB above this side's own floor, and
+ *   - within 30 dB of the other side's loud moments,
+ * and it takes a second of them in all, so that a knock or two does not.
+ */
+function hasOwnSound(quiet, loud) {
+  const floor = levelAt(quiet, 0.2);
+  const reach = levelAt(loud, 0.98) - 30;
+  return quiet.filter((q, i) => q > loud[i] + 6 && q > floor + 10 && q > reach).length >= 10;
+}
+
+/*
+ * PURE. How loud the voice is where it is speaking, in dB, or null when there
+ * is nothing to call a voice: next to silence, or a sound that never rises and
+ * falls, such as the noise of a room, which the music must not duck under.
+ */
+function voiceLevelOf([left, right], fix) {
+  const kept = fix === 'left' ? left : fix === 'right' ? right : left.map((l, i) => Math.max(l, right[i]));
+  const top = levelAt(kept, 0.98);
+  return top > -65 && top - levelAt(kept, 0.1) >= 10 ? top : null;
+}
+
 /*
  * Mains hum (hum.cjs): each side of the first sound stream on its own, as
  * samples at a low rate, ten minutes of it at most, since hum does not come and
@@ -462,17 +588,19 @@ async function probeChannelBalance(ffmpeg, file) {
  * plan.js's decision. Null when ffmpeg would not decode it: the run then leaves
  * the sound as it is, or notches the frequency the person named.
  */
-function probeHum(ffmpeg, file, channels) {
+function probeHum(ffmpeg, file, channels, ctl) {
   const count = channels === 1 ? 1 : 2;
   return new Promise((resolve) => {
-    const child = spawn(ffmpeg, [
-      '-v', 'error', '-t', '600', '-i', file, '-vn', '-map', '0:a:0',
+    if (abandoned) return;
+    const child = measure(ffmpeg, [
+      '-v', 'error', '-t', '600', '-i', named(file), '-vn', '-map', '0:a:0',
       '-ac', String(count), '-ar', String(HUM_RATE), '-f', 'f32le', '-',
-    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    ], { stdio: ['ignore', 'pipe', 'ignore'] }, ctl);
     const chunks = [];
     child.stdout.on('data', (c) => chunks.push(c));
     child.on('error', () => resolve(null));
     child.on('close', (code) => {
+      if (abandoned) return undefined;
       if (code !== 0) return resolve(null);
       const bytes = Buffer.concat(chunks);
       const frames = Math.floor(bytes.length / (4 * count));
@@ -487,19 +615,19 @@ function probeHum(ffmpeg, file, channels) {
   });
 }
 
-async function probeOne(ffprobe, file) {
+async function probeOne(ffprobe, file, ctl) {
   // ffprobe answers an empty file with "Invalid data found", which says
   // nothing about what is wrong with it.
   try {
     if (fs.statSync(file).size === 0) {
-      throw Object.assign(new Error(say().t('{name} is empty: it has no video or sound in it.', { name: path.basename(file) })), { empty: true });
+      throw Object.assign(new Error(say().t('{name} is empty: there is nothing in the file to read. It may be a download that did not finish.', { name: path.basename(file) })), { empty: true });
     }
   } catch (err) {
     if (err.empty) throw err;
   }
   const { code, out, err } = await runCapture(ffprobe, [
-    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file,
-  ]);
+    '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', named(file),
+  ], ctl);
   if (code !== 0) {
     // ffprobe's own lines carry a demuxer tag and a memory address
     // ("[mov,mp4,... @ 0x1234] moov atom not found"), which changes every run
@@ -508,7 +636,7 @@ async function probeOne(ffprobe, file) {
     const plain = String(err).split('\n').map((l) => l.trim())
       .filter((l) => l && !/^\[[^\]]* @ 0x[0-9a-f]+\]/i.test(l));
     const last = plain.length ? plain[plain.length - 1] : '';
-    const reason = last.startsWith(`${file}: `) ? last.slice(file.length + 2) : last;
+    const reason = last.startsWith(`${named(file)}: `) ? last.slice(named(file).length + 2) : last;
     // The commonest raw line, said the way a person would.
     const said = /^invalid data found when processing input$/i.test(reason)
       ? say().t('it is not a video or sound file, or it is damaged or cut short')
@@ -565,23 +693,45 @@ async function probeOne(ffprobe, file) {
  * measurement and ffprobe cannot run one, so given ffprobe alone the video
  * comes back with channelFix null and the run simply leaves the sides as
  * recorded.
+ *
+ * With a `ctl`, cancelling it ends the measuring and this throws, `cancelled`.
  */
-async function probe(bins, job) {
+async function probe(bins, job, ctl) {
   const ffprobe = typeof bins === 'string' ? bins : bins.ffprobe;
   const ffmpeg = typeof bins === 'string' ? null : bins.ffmpeg;
   const deepFilter = typeof bins === 'string' ? null : bins.deepFilter;
 
-  const m = await probeOne(ffprobe, job.video);
+  // What a stopped program leaves behind is no measurement, so it is never read.
+  const unlessStopped = async (step) => {
+    try {
+      return await step;
+    } finally {
+      if (ctl && ctl.cancelled) throw Object.assign(new Error(say().t('Cancelled')), { cancelled: true });
+    }
+  };
+
+  const m = await unlessStopped(probeOne(ffprobe, job.video, ctl));
   if (m.hasAudio && ffmpeg) {
-    m.channelFix = await probeChannelBalance(ffmpeg, job.video);
+    m.channelFix = await unlessStopped(probeChannelBalance(ffmpeg, job.video, ctl));
+    // A closer look, only where its answer is used: a side that seems dead, or
+    // music that has to get out of the voice's way.
+    const levels = m.channelFix || musicFor(job) ? await unlessStopped(probeLevels(ffmpeg, job.video, ctl)) : null;
+    if (levels && m.channelFix) {
+      const [loud, quiet] = m.channelFix === 'left' ? levels : [levels[1], levels[0]];
+      if (hasOwnSound(quiet, loud)) m.channelFix = null;
+    }
+    if (levels && musicFor(job)) {
+      m.voiceLevel = voiceLevelOf(levels, m.channelFix);
+      m.voiceVeryQuiet = m.voiceLevel < QUIET_VOICE_DB - 6;
+    }
     // Looked for whatever the job says, so a measurement kept by the window
     // still answers after the setting is changed.
-    m.hum = await probeHum(ffmpeg, job.video, m.channels);
+    m.hum = await unlessStopped(probeHum(ffmpeg, job.video, m.channels, ctl));
   }
 
   const music = musicFor(job);
   if (music && music.path) {
-    const mm = await probeOne(ffprobe, music.path);
+    const mm = await unlessStopped(probeOne(ffprobe, music.path, ctl));
     // The fade out is timed to where the sound really stops, so the audio
     // stream's own length wins over the container's when it is shorter.
     const own = mm.audioDuration > 0 && (mm.duration <= 0 || mm.audioDuration < mm.duration) ? mm.audioDuration : mm.duration;
@@ -645,7 +795,7 @@ function run(bin, args, { onProgress, durationSec, ctl } = {}) {
 
     // Keep the tail only. A failing run says why in the last few lines and a
     // working one can produce megabytes we would otherwise hold in memory.
-    if (child.stderr) child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
+    if (child.stderr) child.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-8000); });
 
     child.on('error', reject);
     child.on('close', (code) => {
@@ -655,9 +805,26 @@ function run(bin, args, { onProgress, durationSec, ctl } = {}) {
         const why = stderr.trim().split('\n').filter(Boolean).slice(-3).join('\n');
         return reject(Object.assign(new Error(why || say().t('That step exited with {code}', { code })), { code, stderr }));
       }
-      resolve();
+      resolve(stderr);
     });
   });
+}
+
+/** How loud the voice and music are together, when their first three seconds are much quieter than that; else null. */
+async function probeQuietStart(ffmpeg, job, measurements, opts, onProgress) {
+  if (!musicFor(job) || job.normalise === false || measurements.hasAudio === false) return null;
+  const { args, filter, durationSec } = buildProcess({ ...job, normalise: false }, measurements, opts);
+  const said = await run(ffmpeg, [
+    ...args.slice(0, args.indexOf('-filter_complex')),
+    '-filter_complex', `${filter};[mixed]asplit[top][all];[top]atrim=end=3.05,ebur128[start];[all]ebur128=framelog=quiet[out]`,
+    // Two outputs, not one thrown away inside: with a short clip the ffmpeg for Linux crashes on that.
+    '-map', '[out]', '-f', 'null', '-', '-map', '[start]', '-f', 'null', '-',
+  ], { durationSec, ctl: opts.ctl, onProgress });
+  // The last reading of the three seconds; one that is not there, or silence, is no quiet start.
+  const top = Number(([...said.matchAll(/ S:\s*(-[\d.]+) /g)].pop() || [])[1]);
+  // Each of the two sums up at the end; the whole is the louder one.
+  const whole = Math.max(...[...said.matchAll(/^\s+I:\s+(-?[\d.]+) LUFS/gm)].map((m) => Number(m[1])));
+  return top > -70 && top < whole - QUIET_START_DB ? whole : null;
 }
 
 /**
@@ -785,11 +952,11 @@ async function process(bins = {}, job = {}, measurements = {}, opts = {}, onProg
       }
     }
 
-    const built = buildProcess(job, measurements, {
-      ...opts,
-      enhancedAudio: cleaned ? cleaned.path : null,
-      noiseModel: bins.noiseModel || null,
-    });
+    const how = { ...opts, enhancedAudio: cleaned ? cleaned.path : null, noiseModel: bins.noiseModel || null };
+    // The whole file when it can be read, so a preview of the start sounds like the real result.
+    const quiet = await probeQuietStart(bins.ffmpeg, job, measurements, { ...how, ctl, ...(cleaned ? {} : { limitSec: undefined }) },
+      (v) => onProgress({ stage: say().t('Reading the voice'), progress: v }));
+    const built = buildProcess(job, { ...measurements, quietStart: quiet }, how);
 
     const dir = path.dirname(out);
     // This function is called process, which shadows the global of that name
@@ -846,6 +1013,7 @@ module.exports = {
   AUDIO_NORM,
   LOUDNORM,
   DUCK,
+  QUIET_VOICE_DB,
   DEFAULTS,
   buildProcess,
   buildVoiceExtract,
@@ -853,6 +1021,7 @@ module.exports = {
   hasEnhancer,
   probe,
   probeChannelBalance,
+  abandon,
   enhance,
   process,
   control,
